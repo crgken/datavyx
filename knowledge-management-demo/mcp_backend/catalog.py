@@ -72,6 +72,8 @@ class Catalog:
                         'unit_rule': 'explicit_source_quote_cldr_currency_v1', 'scope': 'authorized_workspace',
                         'supported_operations': ['record','query','update','delete','restore','history'],
                         'mutation_schema_version':'2.0','deletion_is_archive':False,
+                        'source_field_corrections':True,'source_evidence_view':'current_fields_v1',
+                        'source_offsets':'unicode_code_points','original_text_immutable':True,
                         'limits':{'mutation_changes':50,'selection_resources':1000,'transaction_seconds':20},
                         'historical_read_requires_explicit_request':True}}
         return self.repo.scoped(scope, read)

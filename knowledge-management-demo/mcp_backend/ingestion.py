@@ -33,7 +33,9 @@ class Ingestion:
 
     def record_information(self, scope, data):
         validate_record(data)
-        fingerprint = digest(data.model_dump(exclude={'workspace_id'}))
+        body=data.model_dump(exclude={'workspace_id'})
+        if not data.unresolved_correction:body.pop('unresolved_correction',None)
+        fingerprint = digest(body)
         rid = request_key(scope, data.request_id)
         def save(tx, revision):
             previous = tx.run('MATCH (r:KDMCPRequest {dataset:$d,id:$id}) '
@@ -55,7 +57,8 @@ class Ingestion:
             for source in data.sources:
                 tx.run('CREATE (s:KDSource) SET s=$s', s={**metadata, 'id': source_ids[source.ref],
                     'message': source.text, 'external_ref': source.external_ref, 'valid': True,
-                    'recording_mode': data.recording_mode}).consume()
+                    'recording_mode': data.recording_mode,
+                    'unresolved_correction':bool(data.unresolved_correction)}).consume()
             entity_ids = {}
             created = 0
             for entity in data.entities:
@@ -127,6 +130,8 @@ class Ingestion:
                 'sources_recorded': len(source_ids), 'conflict_count': sum('conflict' in reasons[f] for f in fact_ids),
                 'uncertain_count': sum(any(r in reasons[f] for r in ('uncertain', 'uncertain_identity')) for f in fact_ids),
                 'idempotent': False,'current_state':'current'}
+            if data.unresolved_correction:
+                receipt.update(clarification_required=True,questions=data.unresolved_correction)
             # Bound the resulting workspace as well as the pre-write snapshot.
             limit = self.repo.settings.max_records
             require(len(objects) <= limit and len(facts) <= limit, 'LIMIT_EXCEEDED',

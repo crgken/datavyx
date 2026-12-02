@@ -104,6 +104,8 @@ class RecordInput(Versioned):
     sources: list[Source] = Field(min_length=1, max_length=8)
     entities: list[Entity] = Field(default_factory=list, max_length=40)
     facts: list[Fact] = Field(default_factory=list, max_length=100)
+    unresolved_correction: list[Annotated[str,Field(min_length=1,max_length=500)]] = Field(default_factory=list,max_length=8,
+        description='Questions for an ambiguous correction. Only source_only; retains received text but applies no correction and exposes no approval task.')
 
     @model_validator(mode="after")
     def references(self):
@@ -116,6 +118,8 @@ class RecordInput(Versioned):
         if self.recording_mode == "source_only":
             if self.entities or self.facts:
                 raise ValueError("source_only cannot contain entities or facts.")
+        elif self.unresolved_correction:
+            raise ValueError('Unresolved corrections must use source_only.')
         elif not (self.entities or self.facts):
             raise ValueError("A structured record needs entities or facts.")
         quotes = [q for e in self.entities if isinstance(e, EntityCreate) for q in e.quotes]
@@ -162,6 +166,7 @@ class SourcesInput(PageInput):
     source_id: Identifier | None = None
     fact_id: Identifier | None = None
     include_history: bool = False
+    view: Literal['current','original'] = 'current'
 
     @model_validator(mode="after")
     def one_target(self):
@@ -256,6 +261,8 @@ class RecordReceipt(StrictModel):
     uncertain_count: int = Field(ge=0)
     idempotent: bool = False
     current_state: Literal['current','changed','deleted'] = 'current'
+    clarification_required: bool = False
+    questions: list[str] = Field(default_factory=list)
 
 
 class PageResult(StrictModel):

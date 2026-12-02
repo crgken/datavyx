@@ -13,7 +13,7 @@ def current_fact(fact,objects):
 
 
 def current_source(tx,dataset,source):
-    if not present(source) or source.get('history_only'):return False
+    if not present(source) or source.get('history_only') or source.get('unresolved_correction'):return False
     # A complete mixed source is restricted if ANY supported item became historical,
     # deleted or unavailable. No heuristic text slicing can prove safe disclosure.
     rows=tx.run('MATCH (s:KDSource {dataset:$d,id:$id})-[:KD_SUPPORTS]->(n) '

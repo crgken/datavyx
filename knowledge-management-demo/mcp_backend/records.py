@@ -3,6 +3,7 @@ from .domain import available, certainty, eligibility, fact_value, key
 from .errors import require
 from .paging import Pager
 from .lifecycle import current_source,current_fact
+from .source_projection import SourceViews
 
 
 def public_object(obj):
@@ -64,11 +65,16 @@ class Records:
                         continue
                     rows.append({'record_type': 'entity', **public_object(obj)})
             if data.record_type in {'source', 'all'} and not (data.kind or data.identifier or data.namespace):
-                for source in self._sources(tx, scope):
+                all_sources=self._sources(tx,scope,True)
+                views=SourceViews(self.repo,tx,scope,all_sources)
+                for source in all_sources:
+                    view=views.view(source)
+                    if view is None:continue
                     if not data.text or key(data.text) in key(source.get('message', '')):
                         # Candidate search does not dump unrelated full texts.
                         rows.append({'record_type': 'source', 'id': source['id'],
-                            'character_count': len(source.get('message', '')), 'created_at': source.get('created_at')})
+                            'character_count': len(source.get('message', '')), 'created_at': source.get('created_at'),
+                            **({'view':view['view'],'current_fields':view['current_fields']} if 'current_fields' in view else {})})
             rows.sort(key=lambda row: (row['record_type'], row['id']))
             return {**self.pager.page(rows, scope, revision, data, 'find', data.cursor),
                     'search_mode': 'literal_substring' if data.text else 'field_match'}
@@ -93,6 +99,9 @@ class Records:
             attributes, relations = [], []
             for fact in selected:
                 row = public_fact(fact, reasons[fact['id']], support.get(fact['id'], []))
+                if data.include_history:
+                    row['supersedes']=fact.get('supersedes',[])
+                    row['superseded_by']=fact.get('superseded_by')
                 if fact.get('object_id'):
                     outgoing = fact['subject_id'] == obj['id']
                     target = objects.get(fact['object_id'] if outgoing else fact['subject_id'])
@@ -107,8 +116,11 @@ class Records:
 
     def get_sources(self, scope, data):
         def read(tx, revision):
-            if data.include_history:self.repo.authorize(tx,scope,'history')
-            sources = {s['id']: s for s in self._sources(tx, scope,data.include_history)}
+            original=data.include_history or data.view=='original'
+            if original:self.repo.authorize(tx,scope,'history')
+            all_sources=self._sources(tx,scope,True)
+            views=SourceViews(self.repo,tx,scope,all_sources) if not original else None
+            sources={s['id']:s for s in all_sources if original or views.view(s) is not None}
             if data.source_id:
                 require(data.source_id in sources, 'NOT_FOUND', 'The source is not available.', 404)
                 selected = [(sources[data.source_id], [])]
@@ -116,7 +128,7 @@ class Records:
                 found = tx.run("MATCH (f:KDFact {dataset:$d,id:$id}) WHERE coalesce(f.record_state,'active')<>'action_draft' "
                                'RETURN properties(f) AS f', d=scope.dataset, id=data.fact_id).single()
                 require(found, 'NOT_FOUND', 'The fact is not available.', 404)
-                if not data.include_history:
+                if not original:
                     objects,_=self.repo.snapshot(tx,scope)
                     require(current_fact(found['f'],objects) and all(available(objects[oid]) for oid in
                         (found['f'].get('subject_id'),found['f'].get('object_id')) if oid),
@@ -125,9 +137,14 @@ class Records:
                     'MATCH (s:KDSource {dataset:$d})-[e:KD_SUPPORTS]->(:KDFact {dataset:$d,id:$id}) '
                     'RETURN s.id AS id,coalesce(e.quotes,CASE WHEN e.quote IS NULL THEN [] ELSE [e.quote] END) AS quotes '
                     'ORDER BY s.id', d=scope.dataset, id=data.fact_id) if row['id'] in sources]
-            rows = [{'source_id': s['id'], 'text': s.get('message', ''), 'quotes': quotes,
-                'external_ref': s.get('external_ref', ''), 'received_at': s.get('recorded_at', s.get('created_at')),
-                'recorded_by': s.get('recorded_by', ''), 'origin_channel': s.get('origin_channel', 'legacy'),
-                'authenticity': 'received_text_not_verified_chat_history'} for s, quotes in selected]
+            rows=[]
+            for s,quotes in selected:
+                view={'view':'original','text':s.get('message','')} if original else views.view(s)
+                # Current field views never include an obsolete whole note or broad old/new quote.
+                rows.append({'source_id':s['id'],**view,
+                    'quotes':quotes if 'text' in view else [],
+                    'external_ref':s.get('external_ref',''),'received_at':s.get('recorded_at',s.get('created_at')),
+                    'recorded_by':s.get('recorded_by',''),'origin_channel':s.get('origin_channel','legacy'),
+                    'authenticity':'received_text_not_verified_chat_history'})
             return self.pager.page(rows, scope, revision, data, 'sources', data.cursor)
         return self.repo.scoped(scope, read)

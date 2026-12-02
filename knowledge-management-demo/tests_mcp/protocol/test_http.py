@@ -226,6 +226,39 @@ class HTTPProtocolTests(unittest.TestCase):
                 self.assertFalse(result.is_error)
         asyncio.run(run())
 
+    def test_source_field_correction_contract_over_authenticated_http(self):
+        from types import SimpleNamespace
+        from tests_mcp.integration import test_source_fields as fixture
+        async def run():
+            token=self.token(scope=' '.join('knowledge:'+p for p in sorted(PUBLIC_PERMISSIONS)))
+            async with Client(AuthenticatedTransport(self.settings.resource_url,token),cache=None) as client:
+                async def call(name,body):
+                    result=await client.call_tool(name,{'workspace_id':self.scope.workspace_id,**body})
+                    self.assertFalse(result.is_error,str(result.structured_content));return result.structured_content
+                ids=[]
+                for i,text in enumerate([fixture.ORIGINAL,fixture.ORIGINAL,fixture.CORRECTION]):
+                    saved=await call('record_information',{'request_id':'http-source-field-'+str(i),'recording_mode':'source_only',
+                        'sources':[{'ref':'s','text':text}]})
+                    ids.append(saved['source_ids']['s'])
+                body=fixture.SourceFieldTests.body(SimpleNamespace(original=fixture.ORIGINAL,ids=ids[:2],correction_id=ids[2]))
+                first=await call('update_information',body)
+                self.assertEqual(first['revision'],4)
+                self.assertTrue((await call('update_information',body))['idempotent'])
+                current=await call('get_sources',{'source_id':ids[0]})
+                view=current['rows'][0];self.assertNotIn('text',view)
+                self.assertEqual({f['name']:f['value']['value'] for f in view['current_fields']},{'screen':'240','keyboard':'70'})
+                original=await call('get_sources',{'source_id':ids[0],'view':'original'})
+                self.assertEqual(original['rows'][0]['text'],fixture.ORIGINAL)
+                history=await call('get_history',{'source_id':ids[1],'predicate':'price'})
+                self.assertEqual(history['total'],4)
+                context=await call('get_context',{})
+                self.assertTrue(context['profile']['source_field_corrections'])
+                unresolved=await call('record_information',{'request_id':'http-unresolved-correction','recording_mode':'source_only',
+                    'sources':[{'ref':'s','text':'Correct that price.'}],'unresolved_correction':['Which note and field?']})
+                self.assertTrue(unresolved['clarification_required'])
+                self.assertEqual(unresolved['questions'],['Which note and field?'])
+        asyncio.run(run())
+
     def test_illegal_fields_unknown_tool_and_read_only_write_fail_explicitly(self):
         async def run():
             async with Client(AuthenticatedTransport(self.settings.resource_url, self.token(scope='knowledge:read')), cache=None) as client:

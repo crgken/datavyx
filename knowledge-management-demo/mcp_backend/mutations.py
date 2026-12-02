@@ -24,7 +24,9 @@ class Mutations:
 
     def _execute(self,scope,data,operation,apply):
         rid=request_key(scope,data.request_id)
-        body=[operation,data.model_dump(exclude={'workspace_id'})]
+        body_data=data.model_dump(exclude={'workspace_id'})
+        if not data.evidence_sources:body_data.pop('evidence_sources',None) # Keep deployed request fingerprints stable.
+        body=[operation,body_data]
         fingerprint=(hmac.new((self.repo.settings.purge_ledger_secret or self.repo.settings.cursor_secret).encode(),encoded(body).encode(),hashlib.sha256).hexdigest()
                      if operation=='purge' else digest(body))
         def run(tx,revision):
@@ -46,6 +48,20 @@ class Mutations:
                 'changed':{'entity':set(),'fact':set(),'source':set()},'touched':set(),
                 'target_counts':{},'removed_counts':{},
                 'matched':0,'applied':0,'relations_hidden':0,'now':time.time()}
+            ctx['evidence']={s.ref:s.text for s in data.sources}
+            for source in data.evidence_sources:
+                row=tx.run('MATCH (s:KDSource {dataset:$d,id:$id}) RETURN properties(s) AS s',
+                    d=scope.dataset,id=source.source_id).single()
+                require(row and present(row['s']) and row['s'].get('valid',True),
+                    'INVALID_REFERENCE','Existing evidence is unavailable in this workspace.',409)
+                ctx['source_ids'][source.ref]=source.source_id
+                ctx['evidence'][source.ref]=row['s'].get('message','')
+            require(len(ctx['evidence'])<=8 and sum(map(len,ctx['evidence'].values()))<=16000,
+                'LIMIT_EXCEEDED','Combined new and referenced evidence exceeds the input resource limit.',413)
+            # Pydantic checks new text; existing text is checked under this same workspace transaction.
+            from .source_fields import evidence_quotes
+            require(all(q.quote in ctx['evidence'].get(q.source_ref,'') for q in evidence_quotes(data)),
+                'INVALID_ARGUMENT','An evidence quote does not match the stored received source.')
             apply(tx,ctx)
             changed=any(ctx['changed'].values())
             after=revision+int(changed)
@@ -91,10 +107,12 @@ class Mutations:
 
     def _journal(self,tx,ctx,resource,target,before,after,related=()):
         self._ensure_sources(tx,ctx)
+        ctx['journal_sequence']=ctx.get('journal_sequence',0)+1
         tx.run('CREATE (e:KDMCPChange) SET e=$e',e={'id':uuid4().hex,'dataset':ctx['scope'].dataset,
             'operation_id':ctx['rid'],'operation':ctx['operation'],'resource':resource,'target_id':target,
             'entity_ids':sorted(set(related)|({target} if resource=='entity' else set())),
-            'source_ids':list(ctx['source_ids'].values()),'recorded_at':ctx['now'],'actor':ctx['scope'].actor,
+            'source_ids':sorted(set(ctx['source_ids'].values())|set(ctx.get('field_sources',[]))),
+            'recorded_at':ctx['now'],'sequence':ctx['journal_sequence'],'actor':ctx['scope'].actor,
             'payload':encoded({'before':before,'after':after})}).consume()
 
     def _touch(self,tx,ctx,ids):
@@ -111,9 +129,19 @@ class Mutations:
         return self._execute(scope,data,'update',self._update)
 
     def _update(self,tx,ctx):
-        scope=ctx['scope'];data=ctx['data'];ctx['matched']=len(data.changes)
-        ctx['target_counts']={'entity':len({c.entity_id for c in data.changes})}
-        for change in data.changes:
+        data=ctx['data']
+        ctx['matched']=sum(len(c.fields) if c.action=='resolve_source_fields' else 1 for c in data.changes)
+        ctx['target_entities']={c.entity_id for c in data.changes if hasattr(c,'entity_id')}
+        self._apply_changes(tx,ctx,data.changes)
+        ctx['target_counts']={'entity':len(ctx['target_entities'])}
+
+    def _apply_changes(self,tx,ctx,changes):
+        scope=ctx['scope'];data=ctx['data']
+        for change in changes:
+            if change.action=='resolve_source_fields':
+                from .source_fields import resolve_fields
+                resolve_fields(self,tx,ctx,change)
+                continue
             obj=ctx['objects'].get(change.entity_id)
             require(obj and present(obj),'INVALID_REFERENCE','The target object is unavailable.',409)
             require(ctx['versions'][obj['id']]==change.expected_version,'VERSION_CONFLICT',
@@ -162,7 +190,8 @@ class Mutations:
                             'For inherit_unit, send an empty unit or exactly the current stored label; changing currency requires explicit evidence.',409)
                     value=value.model_copy(update={'unit':inherited})
                 elif value is not None:
-                    validate_record(RecordInput(request_id=data.request_id,sources=data.sources,
+                    validate_record(RecordInput(request_id=data.request_id,
+                        sources=[{'ref':ref,'text':text} for ref,text in ctx['evidence'].items()],
                         entities=[{'ref':'target','action':'reference','entity_id':obj['id']}],
                         facts=[{'subject_ref':'target','predicate':change.predicate,'value':value.model_dump(),
                             'quotes':[q.model_dump() for q in replacement.quotes]}]))
@@ -190,7 +219,8 @@ class Mutations:
                     'cardinality':cardinality,'certainty':replacement.certainty,'active':True,'version':1,
                     'record_state':'active','recording_policy_version':2,'created_at':ctx['now'],
                     'recorded_at':ctx['now'],'recorded_by':scope.actor,'origin_channel':'mcp',
-                    'supersedes':[f['id'] for f in selected]}
+                    'supersedes':[f['id'] for f in selected],
+                    'source_field_sources':sorted({sid for f in selected for sid in f.get('source_field_sources',[])})}
                 candidate['value_key']=value_key(candidate)
                 require(candidate['value_key'] not in {f['value_key'] for f,_ in replacements},
                         'INVALID_ARGUMENT','Replacement values must be distinct.')
@@ -198,6 +228,7 @@ class Mutations:
             if ({(value_key(f),certainty(f)) for f in selected}=={(f['value_key'],f['certainty']) for f,_ in replacements}):continue
             self._ensure_sources(tx,ctx)
             before=deepcopy(selected)
+            ctx['field_sources']={sid for f in selected for sid in f.get('source_field_sources',[])}
             for old in selected:
                 tx.run('MATCH (f:KDFact {dataset:$d,id:$id}) SET f.active=false,f.superseded_by=$r,f.version=coalesce(f.version,1)+1',
                        d=scope.dataset,id=old['id'],r=ctx['rid']).consume()
@@ -215,6 +246,7 @@ class Mutations:
             self._journal(tx,ctx,'entity',obj['id'],before,[f for f,_ in replacements],
                 [obj['id']]+[f.get('object_id') for f in selected if f.get('object_id')]
                 +[f['object_id'] for f,_ in replacements if f['object_id']])
+            ctx.pop('field_sources',None)
             require(len(ctx['facts'])<=self.repo.settings.max_records,'LIMIT_EXCEEDED','Fact history exceeds the resource limit.',413)
 
     def _selection(self,tx,ctx):
@@ -348,10 +380,17 @@ class Mutations:
             rows=[dict(r['e']) for r in tx.run('MATCH (e:KDMCPChange {dataset:$d}) WHERE '
                 '($entity IS NOT NULL AND ($entity IN e.entity_ids OR (e.resource="entity" AND e.target_id=$entity))) OR '
                 '($source IS NOT NULL AND ($source IN e.source_ids OR (e.resource="source" AND e.target_id=$source))) OR '
-                '($op IS NOT NULL AND e.operation_id=$op) RETURN properties(e) AS e ORDER BY e.recorded_at,e.id LIMIT $n',
+                '($op IS NOT NULL AND e.operation_id=$op) RETURN properties(e) AS e ORDER BY e.recorded_at,coalesce(e.sequence,0),e.id LIMIT $n',
                 d=scope.dataset,entity=data.entity_id,source=data.source_id,op=data.operation_id,n=self.repo.settings.max_records+1)]
             require(len(rows)<=self.repo.settings.max_records,'LIMIT_EXCEEDED','History exceeds the resource limit.',413)
             public=[{k:v for k,v in row.items() if k not in {'dataset','payload'}}|json.loads(row['payload']) for row in rows]
+            if data.predicate:
+                filtered=[]
+                for row in public:
+                    sides={side:[f for f in row.get(side,[]) if isinstance(f,dict) and f.get('predicate')==data.predicate]
+                        if isinstance(row.get(side),list) else [] for side in ('before','after')}
+                    if any(sides.values()):filtered.append({**row,**sides})
+                public=filtered
             return {**Pager(self.repo.settings.cursor_secret).page(public,scope,revision,data,'history',data.cursor),'schema_version':'2.0'}
         return self.repo.scoped(scope,read,'history')
 

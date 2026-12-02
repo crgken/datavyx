@@ -71,7 +71,9 @@ class MutationTests(unittest.TestCase):
         self.assertEqual(history['facts']['total'],2)
         old=self.ingestion.get_receipt(self.scope,ReceiptInput(request_id='test-request-001'))
         self.assertEqual(old['receipt']['current_state'],'changed')
-        with self.assertRaises(KnowledgeError):self.read.get_sources(self.scope,SourcesInput(source_id=self.original['source_ids']['s']))
+        current=self.read.get_sources(self.scope,SourcesInput(source_id=self.original['source_ids']['s']))['rows'][0]
+        self.assertNotIn('text',current)
+        self.assertEqual(current['current_fields'][0]['value']['value'],'65')
         self.assertIn('0.10 USD',self.read.get_sources(self.scope,SourcesInput(source_id=self.original['source_ids']['s'],include_history=True))['rows'][0]['text'])
 
     def test_idempotent_retry_uses_original_receipt_and_conflicting_body_fails(self):

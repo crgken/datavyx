@@ -49,13 +49,16 @@ class SourceViews:
                     base=text.index(quote)
                     pattern=re.escape(token)
                     if value.get('type')=='number':pattern=r'(?<![\w.+-])-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?!\w|\.\d)'
-                    for match in re.finditer(pattern,quote):
+                    if value.get('type')=='boolean':pattern=r'(?<!\w)'+pattern+r'(?!\w)'
+                    for match in re.finditer(pattern,quote,re.IGNORECASE if value.get('type')=='boolean' else 0):
                         if value.get('type')!='number' or Decimal(match.group())==Decimal(token):
                             positions.append((base+match.start(),base+match.end()))
             for start,end in positions:
                 quote=text[start:end]
                 if value.get('type')=='number':
                     if not re.fullmatch(r'-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?',quote) or Decimal(quote)!=Decimal(token):continue
+                elif value.get('type')=='boolean':
+                    if quote.casefold()!=token:continue
                 elif quote!=token:continue
                 fragment={'source_id':sid,'start':start,'end':end,'quote':quote}
                 if fragment not in result:result.append(fragment)

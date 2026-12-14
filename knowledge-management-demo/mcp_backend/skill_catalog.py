@@ -48,6 +48,14 @@ def row_for(entry):
                    outcome=guide['outcome'], task_key=key(guide['task']),
                    search_terms=[key(v) for v in guide['aliases'] + guide['scenarios']],
                    avoid_terms=[key(v) for v in guide['avoid']])
+        nav = guide.get('navigation')
+        if nav:
+            paths = nav['paths']
+            row.update(areas=[p['area'] for p in paths], outcomes=[p['scenario'] for p in paths],
+                       area_keys=[key(p['area']) for p in paths],
+                       path_keys=[encoded([key(p['area']), key(p['scenario'])]) for p in paths],
+                       trial_question=nav['question'], priority=nav['priority'])
+            row['search_terms'].extend(key(p['scenario']) for p in paths)
         fields = [row['title'], row['summary'], guide['task'], *row['search_terms']]
         row['discovery_tokens'] = sorted({token for field in fields for token in words(field).split()})
     return row
@@ -95,6 +103,9 @@ def import_catalog(repo, entries, *, preview=False, package_sha=None):
                         and heads[replacement]['state'] == 'published', 'INVALID_REFERENCE',
                         'Select a different, available replacement.', skill_id=sid)
             if old is None:
+                if package_sha and row['fingerprint'] not in LEGACY_FINGERPRINTS:
+                    require(row.get('path_keys'), 'INVALID_CATALOG',
+                            'New editions need a work area, outcome, trial question and priority.', skill_id=sid)
                 require(row['state'] == 'published', 'SKILL_NOT_FOUND', 'Publish a version before withdrawing it.', 404)
                 require(row['version'] > versions.get(sid, 0), 'CATALOG_VERSION_CONFLICT',
                         'New versions must advance the current version.', 409, skill_id=sid)

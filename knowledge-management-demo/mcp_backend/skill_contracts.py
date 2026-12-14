@@ -15,7 +15,25 @@ Library = Literal['public', 'personal', 'assistant']
 PublicId = Annotated[str, StringConstraints(pattern=r'^[a-z][a-z0-9-]{2,79}$')]
 
 
+class WorkPath(StrictModel):
+    area: Name
+    scenario: Name
+
+
+class Navigation(StrictModel):
+    paths: list[WorkPath] = Field(min_length=1, max_length=4)
+    question: Summary
+    priority: int = Field(ge=0, le=100)
+
+    @model_validator(mode='after')
+    def distinct_areas(self):
+        if len({p.area.casefold() for p in self.paths}) != len(self.paths):
+            raise ValueError('Use one outcome per area for this format.')
+        return self
+
+
 class Discovery(StrictModel):
+    navigation: Navigation | None = None
     language: Literal['en'] = 'en'
     task: Name
     scenarios: list[Name] = Field(min_length=1, max_length=12)
@@ -71,6 +89,13 @@ class ListSkills(Versioned):
     offset: int = Field(default=0, ge=0, le=100000)
     limit: int = Field(default=15, ge=1, le=50)
     recommend: bool = Field(default=False, description='Match a short task description across personal and public formats. Do not send raw notes.')
+    intent: Literal['explore', 'task'] | None = Field(default=None, description=(
+        'Use explore for general productivity help, even with a broad text phrase. '
+        'Use task for a concrete request. Never search personal records to infer a task.'))
+    area: Name | None = Field(default=None, description='Work area selected from the returned choices.')
+    scenario: Name | None = Field(default=None, description='Outcome selected within that work area.')
+    clarifications: int = Field(default=0, ge=0, le=2, description='Discovery questions already asked in this chat, capped at two.')
+    multiple: bool = Field(default=False, description='Only for several distinct outcomes. Defaults to one suggestion.')
     related_to: PublicId | None = Field(default=None, description='Optional public ID for a single follow-up suggestion.')
     exclude: list[PublicId] = Field(default_factory=list, max_length=30, description='Skip these public IDs for this request only.')
 
@@ -78,7 +103,14 @@ class ListSkills(Versioned):
     def recommendation_scope(self):
         if self.recommend and self.library != 'public':
             raise ValueError('Use the public library to request recommendations.')
-        if not self.recommend and (self.related_to or self.exclude):
+        navigating = self.intent or self.area or self.scenario or self.clarifications or self.multiple
+        if self.scenario and not self.area:
+            raise ValueError('Select an area before an outcome.')
+        if self.related_to and navigating:
+            raise ValueError('Request related formats separately from guided discovery.')
+        if self.intent == 'task' and not (self.text or self.scenario):
+            raise ValueError('Supply a task phrase or a selected outcome.')
+        if not self.recommend and (self.related_to or self.exclude or navigating):
             raise ValueError('Suggestion filters require recommend=true.')
         return self
 
@@ -174,6 +206,8 @@ class SkillSummary(StrictModel):
     needs: Summary | None = None
     outcome: Summary | None = None
     rule_count: int = 0
+    in_assistant: bool = False
+    trial_question: Summary | None = None
     reason: Summary | None = None
     replacement: PublicId | None = None
 
@@ -182,8 +216,12 @@ class SkillPage(StrictModel):
     workspace_id: Identifier
     rows: list[SkillSummary]
     next_offset: int | None
-    guidance: Literal['ask', 'choose', 'no_match', 'off'] | None = None
+    guidance: Literal['ask', 'choose', 'examples', 'no_match', 'off'] | None = None
     question: Summary | None = None
+    stage: Literal['area', 'scenario', 'trial', 'examples', 'unavailable', 'off'] | None = None
+    choices: list[Name] = Field(default_factory=list, max_length=4)
+    area: Name | None = None
+    next_step: Summary | None = None
 
 
 class SkillResult(StrictModel):
@@ -191,6 +229,8 @@ class SkillResult(StrictModel):
     skill: SkillSummary
     instructions: Instruction
     personal_rules: list[RuleText]
+    trial_choices: list[Name] = Field(default_factory=list)
+    after_trial: list[Name] = Field(default_factory=list)
     rule_sources: list[PersonalRule] | None = None
     origin: Summary | None = None
     license: Name | None = None

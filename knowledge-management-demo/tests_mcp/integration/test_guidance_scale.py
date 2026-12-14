@@ -38,14 +38,20 @@ class GuidanceScaleTests(unittest.TestCase):
 
         def page(offset):
             return service.list_skills(scope, ListSkills(library='public', text='call recap',
-                category=category, recommend=True, limit=5, offset=offset))
+                category=category, recommend=True, multiple=True, limit=3, offset=offset))
 
         for count, batch in ((100, rows[:100]), (1000, rows[100:])):
             self.assertEqual(import_catalog(repo, batch)['added'], len(batch))
+            facets = ListSkills(library='public', recommend=True, intent='explore', category=category)
+            menu = service.list_skills(scope, facets)
+            self.assertEqual(len(menu['choices']), 4)
+            self.assertFalse(menu['rows'])
+            self.assertLess(len(encoded(menu).encode()), 1024)
+            self.assertEqual(menu, service.list_skills(scope, facets))
             expected = page(0)
-            self.assertEqual(expected['next_offset'], 5)
-            two = expected['rows'] + page(5)['rows']
-            self.assertEqual([r['skill_id'] for r in two], [r.skill_id for r in rows[:80:8]])
+            self.assertEqual(expected['next_offset'], 3)
+            two = expected['rows'] + page(3)['rows']
+            self.assertEqual([r['skill_id'] for r in two], [r.skill_id for r in rows[:6 * len(entries):len(entries)]])
             times = []
             for _ in range(5):
                 start = perf_counter()

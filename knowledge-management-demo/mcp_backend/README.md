@@ -1,6 +1,6 @@
 # Deterministic knowledge MCP backend
 
-English candidate 0.4.0-rc.1 is developed on `codex/datavyx-v04-guided`. Earlier unit status is in
+English candidate 0.5.0-rc.1 is developed on `codex/datavyx-v05-discovery`. Earlier unit status is in
 [the progress record](../../docs/50-运行记录/MCP改造开发进度-2026-11-12.md).
 The approved mutation extension and its actual status are in
 [M00–M09 progress](../../docs/50-运行记录/MCP修改删除开发进度-2026-11-12.md).
@@ -49,8 +49,9 @@ the exact generated `mcp-test-*` datasets.
 ## Skills pilot
 
 This candidate adds six tools for a curated library, personal formats and My Assistant.
-The English starter catalog includes Meeting Notes, Weekly Reports and Release Review.
-Version 2 keeps the original IDs. Existing users keep their pinned versions and rules
+The V0.5 English pack supplies nine formats across four work areas. Each visible
+choice comes from a listed edition. A direct task can skip both questions.
+The V0.3 seed supplies historical editions only. Existing users keep their pinned versions and rules
 until they request an upgrade. The original words in a user's instructions are retained.
 The client applies the selected format to the material in the current conversation.
 Datavyx never runs the text as code or generates a report on the server.
@@ -64,7 +65,7 @@ files separately with hashes in the runtime manifest.
 The import is atomic and can be replayed. Each manifest row carries the skill
 ID, version, title, summary, category, instructions, origin, license and
 attribution. Publish changed instructions as a new version. To withdraw a
-version, import its original row with `"state": "withdrawn"`.
+version, import its original row with `"state": "withdrawn"` and a reason.
 
 In a connected chat, browse the public library, add a skill to your assistant,
 and ask to save a personal rule. In a fresh chat, select the app and ask to use

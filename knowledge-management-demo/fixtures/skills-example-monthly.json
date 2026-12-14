@@ -1,7 +1,7 @@
 [
   {
     "skill_id": "monthly-reports",
-    "version": 1,
+    "version": 2,
     "title": "Monthly Reports",
     "category": "Reporting",
     "summary": "Summarize a month of team outcomes. Get monthly highlights and next priorities.",
@@ -35,10 +35,20 @@
         "weekly-report"
       ],
       "owner": "Datavyx editorial team",
-      "change_note": "English guided discovery with a fictional worked example.",
+      "change_note": "Added guided work areas, outcome choices and a trial invitation.",
       "review": "First-party draft with synthetic examples. Check relevance and factual accuracy before release.",
       "missing_input": "Ask for the month.",
-      "out_of_scope": "Never infer growth without a baseline."
+      "out_of_scope": "Never infer growth without a baseline.",
+      "navigation": {
+        "paths": [
+          {
+            "area": "Reports & Analysis",
+            "scenario": "Recap a month of work"
+          }
+        ],
+        "priority": 78,
+        "question": "Try a monthly recap with sample data or your own highlights?"
+      }
     }
   }
 ]

@@ -115,7 +115,21 @@ class Skills:
                         409, reason=summary['reason'], replacement=summary['replacement'])
                 base = self._base(tx, row['public_skill_id'], row['public_version'], pinned=True) if row.get('public_skill_id') else row
             guide = json.loads(base.get('discovery_json', '{}'))
+            trial_choices, after_trial = [], []
+            if self.repo.settings.guidance_enabled:
+                if guide.get('example_input'):
+                    trial_choices = ['Use a sample', 'Use my own material']
+                assistant = self._assistant(tx, scope) if data.library != 'public' else None
+                if assistant is None:
+                    after_trial = ['Save to my collection', 'Add to My Assistant']
+                else:
+                    in_assistant = row['skill_id'] in assistant['skill_ids']
+                    summary['in_assistant'] = in_assistant
+                    after_trial = ['Customize this format']
+                    if not in_assistant:
+                        after_trial.append('Add to My Assistant')
             return {'workspace_id': scope.workspace_id, 'skill': summary, 'instructions': base['instructions'],
+                    'trial_choices': trial_choices, 'after_trial': after_trial,
                     'personal_rules': [rule['text'] for rule in rules],
                     'rule_sources': rules if data.include_rule_sources else None,
                     **{k: guide[k] for k in ('example_input','example_output','invitation','options','change_note') if k in guide},
@@ -138,7 +152,7 @@ class Skills:
                       for record in self._personal_records(tx, scope, assistant['skill_ids'])}
             rules = json.loads(assistant['rules'])
             return {'workspace_id': scope.workspace_id, 'name': assistant['name'], 'version': assistant['version'],
-                    'skills': [skills[skill_id] for skill_id in assistant['skill_ids'] if skill_id in skills],
+                    'skills': [dict(skills[skill_id], in_assistant=True) for skill_id in assistant['skill_ids'] if skill_id in skills],
                     'suggestions_enabled': assistant.get('suggestions_enabled', True),
                     'dismissed': assistant.get('dismissed', []),
                     'rules': [rule['text'] for rule in rules],

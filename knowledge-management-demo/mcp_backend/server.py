@@ -113,13 +113,42 @@ For skill writes obtain the personal workspace ID from the skill tools. Use that
 after an uncertain write. Preserve existing assistant selections unless the user asks to change them.
 '''
 
+GUIDED_INSTRUCTIONS = '''
+Datavyx can help a person find a reusable way to do their work without knowing a format name.
+Use this guidance only in an active Datavyx conversation. Never start a questionnaire for an ordinary task.
+If the person is exploring, check list_skills with library=public and recommend=true before prompting.
+If guidance is off, respect that preference. Otherwise ask one question about their most repetitive task, then at most one about the
+result they want. Skip questions already answered. If still unsure, offer two real example tasks or let them skip.
+For a clear task, get straight to the result. Honor named saved formats first. To discover relevant formats,
+call list_skills with library=public, recommend=true, limit=5 and a short English task phrase derived from
+the request. Never pass raw meeting notes, client names or personal details as search terms.
+Use only the returned choices. When guidance=off, don't offer suggestions. When no_match, explain the gap,
+help with the task directly or offer a private method if requested. Do not infer a job profile.
+If the task is ambiguous, ask what the person wants to produce before making a recommendation.
+For discovery, normally suggest ONE option. At most three for distinct needs. Explain why, what to share
+and what the person will get. Use short numbered options only when helpful. Accept a number or natural reply.
+Try an example or the person's own material via get_skill using the returned library and ID. For public
+formats pin the returned version. Label fictional examples clearly. Never persist a trial or assume consent.
+Only when explicitly requested, save to the collection or add to My Assistant. Distinguish one-time edits
+from lasting preferences. Extract format and style from a sample, never its client details or amounts.
+Use the smallest real user excerpt for a saved preference. A task rule applies to that format only.
+After finishing a task, if a related need is clear, request related_to with the public ID and offer at most
+one relevant next step. Never repeat a declined suggestion. Use exclude for this chat and configure_assistant
+with dismiss or suggestions_enabled only for explicit lasting requests. Never interrupt unrelated work.
+To show My Assistant, summarize active formats, rule counts and preferences. Distinguish removing a shortcut,
+disabling a format and resetting one format's rules. For stale edits reload the version and retain other changes.
+For a timeout check the receipt with the same request ID and workspace. Retry only the missing step with
+identical parameters. Explain missing permissions. For a withdrawal explain why and offer an available
+alternative if supplied, without changing the user's choice. Never claim to have permanently erased data.
+'''
+
 DESCRIPTIONS = {
     'list_skills': 'Browse public, personal, or assistant skill summaries by keyword and category. Follow next_offset if needed.',
     'get_skill': 'Read exactly one named skill or skill ID, including the pinned public version and personal task rules.',
     'get_assistant': 'Load your personal assistant configuration, general rules and skill summaries for this chat.',
     'add_skill': 'Select a published skill or save a private text skill. Optionally add it to your assistant in the same transaction.',
     'update_skill': 'Update one personal skill version, edit its personal rules, change its pinned version, or disable/re-enable it.',
-    'configure_assistant': 'Edit your assistant name, ordered personal skill selection or personal rules using its current version.',
+    'configure_assistant': 'Edit assistant settings, chosen formats and rules, or mute or restore suggestions on explicit request. Use the current version.',
     'get_context': 'Read paged observed type/predicate/identity vocabulary and constraints in the authorized workspace. No whole graph or source text.',
     'find_records': 'Find scoped entity or raw-source candidates by exact fields or literal substring. Names can have multiple matches; no semantic search.',
     'get_record': 'Read an entity, paged attributes and one-hop incoming/outgoing relations, eligibility and source IDs. This is local context, not a workspace total.',
@@ -189,11 +218,20 @@ def create_server(repository, authentication):
         inputs = {**inputs, **SKILL_INPUTS}
         outputs = {**outputs, **SKILL_OUTPUTS}
         instructions += SKILL_INSTRUCTIONS
+        if repository.settings.guidance_enabled:
+            instructions += GUIDED_INSTRUCTIONS
+    descriptions = dict(DESCRIPTIONS)
+    if repository.settings.guidance_enabled and repository.settings.skills_enabled:
+        descriptions['list_skills'] = ('Find help for recurring tasks, even without a format name. For suggestions '
+            'set library=public and recommend=true. Use a brief task phrase or ask for guidance without text. '
+            'For explicit browsing choose public, personal or assistant and follow next_offset.')
+        descriptions['get_skill'] = ('Try one format without saving. Read the selected public example or retrieve '
+                                     'a personal format and its saved preferences in a fresh conversation.')
     methods = {name: getattr(service, name) for name in inputs for service in services if hasattr(service, name)}
     limiter = anyio.CapacityLimiter(8)
 
     async def list_tools(ctx, params):
-        return types.ListToolsResult(tools=[types.Tool(name=name, description=DESCRIPTIONS[name],
+        return types.ListToolsResult(tools=[types.Tool(name=name, description=descriptions[name],
             inputSchema=model.model_json_schema(), outputSchema=outputs[name].model_json_schema(),
             _meta={'securitySchemes': [{'type': 'oauth2', 'scopes': ['knowledge:read']+
                 (['knowledge:'+TOOL_PERMISSIONS[name]] if name in TOOL_PERMISSIONS else [])+

@@ -1,6 +1,6 @@
 # Deterministic knowledge MCP backend
 
-English candidate 0.3.0-rc.1 is developed on `codex/datavyx-skills`. Earlier unit status is in
+English candidate 0.4.0-rc.1 is developed on `codex/datavyx-v04-guided`. Earlier unit status is in
 [the progress record](../../docs/50-运行记录/MCP改造开发进度-2026-11-12.md).
 The approved mutation extension and its actual status are in
 [M00–M09 progress](../../docs/50-运行记录/MCP修改删除开发进度-2026-11-12.md).
@@ -57,8 +57,10 @@ Datavyx never runs the text as code or generates a report on the server.
 
 The pilot is opt-in with `MCP_SKILLS_ENABLED=1`. Use the isolated MCP configuration
 for development and apply `python -m mcp_backend --migrate` before importing
-the catalog. An operator with database access can publish the three starter
-skills with `python -m mcp_backend --import-skills fixtures/skills-pilot.json`.
+the catalog. Enable conversational discovery separately with `MCP_GUIDANCE_ENABLED=1`.
+See [English starters and content publishing](GUIDED-EN.md) for reviewed import
+commands, upgrade examples, visibility and recovery. Each release ships the catalog
+files separately with hashes in the runtime manifest.
 The import is atomic and can be replayed. Each manifest row carries the skill
 ID, version, title, summary, category, instructions, origin, license and
 attribution. Publish changed instructions as a new version. To withdraw a

@@ -5,24 +5,28 @@ from uuid import uuid4
 from .domain import digest, encoded, key
 from .errors import require
 from .ingestion import request_key, skill_receipt_state
+from .skill_discovery import LATEST, suggest
 
 
 PUBLIC_VERSION = ('MATCH (s:KDSkillVersion {skill_id:$id}) '
-                  'WHERE ($version IS NULL OR s.version=$version) AND s.state="published" '
+                  'WHERE $version IS NULL OR s.version=$version '
                   'RETURN properties(s) AS row ORDER BY s.version DESC LIMIT 1')
 PERSONAL_FIELDS = ('OPTIONAL MATCH (p:KDSkillVersion {skill_id:s.public_skill_id,version:s.public_version}) '
-                   'RETURN properties(s) AS row, '
+                   'RETURN properties(s) AS row, p.needs AS needs, p.outcome AS outcome, '
+                   'p.reason AS reason, p.replacement AS replacement, '
                    'CASE WHEN s.public_skill_id IS NULL THEN true ELSE coalesce(p.state="published",false) '
                    'END AS base_available ')
 
 
 def _public_summary(row):
-    return {field: row[field] for field in ('skill_id', 'title', 'summary', 'category', 'version')}
+    return {field: row.get(field) for field in ('skill_id', 'title', 'summary', 'category', 'version', 'needs', 'outcome')}
 
 
 def _personal_summary(record):
     row = record['row']
-    return {**_public_summary(row), 'public_skill_id': row.get('public_skill_id'),
+    return {**_public_summary(row), 'library': 'personal', 'public_skill_id': row.get('public_skill_id'),
+            'needs': record['needs'], 'outcome': record['outcome'], 'rule_count': len(json.loads(row['rules'])),
+            'reason': record['reason'], 'replacement': record['replacement'],
             'public_version': row.get('public_version'), 'available': row['enabled'] and record['base_available']}
 
 
@@ -44,10 +48,14 @@ class Skills:
                                       'name': 'My Assistant', 'version': 0, 'skill_ids': [], 'rules': '[]'}
 
     @staticmethod
-    def _base(tx, skill_id, version=None):
+    def _base(tx, skill_id, version=None, *, pinned=False):
         record = tx.run(PUBLIC_VERSION, id=skill_id, version=version).single()
         require(record, 'SKILL_UNAVAILABLE', 'This published skill version is unavailable.', 404)
-        return record['row']
+        row = record['row']
+        require(row['state'] == 'published' and (pinned or row.get('listed', True)),
+                'SKILL_UNAVAILABLE', 'This version is unavailable.', 409,
+                reason=row.get('reason'), replacement=row.get('replacement'))
+        return row
 
     @staticmethod
     def _personal_records(tx, scope, ids):
@@ -57,6 +65,9 @@ class Skills:
 
     def list_skills(self, scope, data):
         def read(tx, _revision):
+            if data.recommend:
+                self._personal(tx, scope)
+                return suggest(tx, scope, data, self._assistant(tx, scope), self.repo.settings.guidance_enabled)
             filters = ('WHERE ($text IS NULL OR s.title_key CONTAINS $text OR s.summary_key CONTAINS $text) '
                        'AND ($category IS NULL OR s.category_key=$category) ')
             params = dict(text=key(data.text) if data.text else None,
@@ -64,9 +75,7 @@ class Skills:
                           offset=data.offset, limit=data.limit + 1)
             page = 'ORDER BY row.title_key,row.skill_id SKIP $offset LIMIT $limit'
             if data.library == 'public':
-                query = ('MATCH (p:KDSkillVersion {state:"published"}) '
-                         'WITH p.skill_id AS id,max(p.version) AS version '
-                         'MATCH (s:KDSkillVersion {skill_id:id,version:version}) ' + filters
+                query = (LATEST + 'AND ' + filters.removeprefix('WHERE ')
                          + 'RETURN properties(s) AS row ' + page)
                 rows = [_public_summary(record['row']) for record in tx.run(query, **params)]
             else:
@@ -86,10 +95,10 @@ class Skills:
             selector = ('($id IS NULL OR s.skill_id=$id) AND ($title IS NULL OR s.title_key=$title) ')
             params = dict(id=data.skill_id, title=key(data.title) if data.title else None)
             if data.library == 'public':
-                records = list(tx.run('MATCH (s:KDSkillVersion {state:"published"}) WHERE ' + selector
-                    + 'AND ($version IS NULL OR s.version=$version) '
-                    'WITH s ORDER BY s.version DESC WITH s.skill_id AS id,head(collect(s)) AS latest '
-                    'RETURN properties(latest) AS row ORDER BY id LIMIT 2', version=data.version, **params))
+                query = (LATEST if data.version is None else
+                         'MATCH (s:KDSkillVersion {state:"published",version:$version}) WHERE coalesce(s.listed,true) ')
+                records = list(tx.run(query + 'AND ' + selector + 'RETURN properties(s) AS row LIMIT 2',
+                                      version=data.version, **params))
                 record = self._one(records)
                 base = record['row']
                 summary, rules = _public_summary(base), []
@@ -102,11 +111,14 @@ class Skills:
                 record = self._one(records)
                 row = record['row']
                 summary, rules = _personal_summary(record), json.loads(row['rules'])
-                require(summary['available'], 'SKILL_UNAVAILABLE', 'This personal skill or its pinned version is inactive.', 409)
-                base = self._base(tx, row['public_skill_id'], row['public_version']) if row.get('public_skill_id') else row
+                require(summary['available'], 'SKILL_UNAVAILABLE', 'This personal skill or its pinned version is inactive.',
+                        409, reason=summary['reason'], replacement=summary['replacement'])
+                base = self._base(tx, row['public_skill_id'], row['public_version'], pinned=True) if row.get('public_skill_id') else row
+            guide = json.loads(base.get('discovery_json', '{}'))
             return {'workspace_id': scope.workspace_id, 'skill': summary, 'instructions': base['instructions'],
                     'personal_rules': [rule['text'] for rule in rules],
                     'rule_sources': rules if data.include_rule_sources else None,
+                    **{k: guide[k] for k in ('example_input','example_output','invitation','options','change_note') if k in guide},
                     **{field: base[field] for field in ('origin', 'license', 'attribution') if field in base}}
 
         return self.repo.scoped(scope, read)
@@ -127,6 +139,8 @@ class Skills:
             rules = json.loads(assistant['rules'])
             return {'workspace_id': scope.workspace_id, 'name': assistant['name'], 'version': assistant['version'],
                     'skills': [skills[skill_id] for skill_id in assistant['skill_ids'] if skill_id in skills],
+                    'suggestions_enabled': assistant.get('suggestions_enabled', True),
+                    'dismissed': assistant.get('dismissed', []),
                     'rules': [rule['text'] for rule in rules],
                     'rule_sources': rules if data.include_rule_sources else None}
 
@@ -189,10 +203,12 @@ class Skills:
             if data.instructions is not None:
                 require(not row.get('public_skill_id'), 'INVALID_ARGUMENT', 'Add personal rules to customize public instructions.')
                 row['instructions'] = data.instructions
+            if data.reset_rules:
+                row['rules'] = '[]'
             self._change_rules(row, data.add_rule, data.remove_rule)
             if data.enabled is not None:
                 if data.enabled and row.get('public_skill_id'):
-                    self._base(tx, row['public_skill_id'], row['public_version'])
+                    self._base(tx, row['public_skill_id'], row['public_version'], pinned=True)
                 row['enabled'] = data.enabled
             if row != previous:
                 row['version'] += 1
@@ -216,6 +232,15 @@ class Skills:
                 assistant['skill_ids'] = data.skill_ids
             if data.name is not None:
                 assistant['name'] = data.name
+            if data.suggestions_enabled is not None and data.suggestions_enabled != assistant.get('suggestions_enabled', True):
+                assistant['suggestions_enabled'] = data.suggestions_enabled
+            dismissed = set(assistant.get('dismissed', []))
+            if data.dismiss and data.dismiss not in dismissed:
+                self._base(tx, data.dismiss)
+                require(len(dismissed) < 200, 'LIMIT_EXCEEDED', 'Up to 200 formats can be muted.', 413)
+                assistant['dismissed'] = sorted(dismissed | {data.dismiss})
+            if data.reconsider and data.reconsider in dismissed:
+                assistant['dismissed'] = sorted(dismissed - {data.reconsider})
             self._change_rules(assistant, data.add_rule, data.remove_rule)
             if assistant != previous:
                 self._save_assistant(tx, assistant)
@@ -250,7 +275,14 @@ class Skills:
 
     def _write(self, scope, data, operation, permission, change):
         receipt_id = request_key(scope, data.request_id)
-        fingerprint = digest([operation, data.model_dump(exclude={'workspace_id'})])
+        payload = data.model_dump(exclude={'workspace_id'})
+        # Retries originating in V0.3 must retain the same request fingerprint.
+        for field in ('suggestions_enabled', 'dismiss', 'reconsider'):
+            if payload.get(field) is None:
+                payload.pop(field, None)
+        if not payload.get('reset_rules'):
+            payload.pop('reset_rules', None)
+        fingerprint = digest([operation, payload])
 
         def write(tx, revision):
             self._personal(tx, scope)

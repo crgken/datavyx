@@ -13,17 +13,19 @@ def main():
     action.add_argument('--check-config', action='store_true',help='Validate configuration without connecting or writing.')
     action.add_argument('--migrate', action='store_true',help='Explicitly apply idempotent database constraints/version.')
     action.add_argument('--import-skills', metavar='MANIFEST', help='Import a curated JSON batch into the configured skill catalog.')
+    action.add_argument('--preview-skills', metavar='MANIFEST', help='Check changes and print the content SHA-256 without writing.')
+    parser.add_argument('--catalog-sha256', help='SHA-256 of the reviewed content file.')
     action.add_argument('--rollback-check',action='store_true',help='Read-only check before returning to a legacy writer.')
     args = parser.parse_args()
     try:
         settings = Settings.from_env()
-        if args.import_skills:
+        if args.import_skills or args.preview_skills:
             from .neo4j_repository import Repository
-            from .skill_catalog import import_catalog, load_catalog
-            entries = load_catalog(args.import_skills)
+            from .skill_catalog import publish_file
             repo = Repository(settings)
             try:
-                result = import_catalog(repo, entries)
+                result = publish_file(repo, args.preview_skills or args.import_skills,
+                                      preview=bool(args.preview_skills), expected_sha=args.catalog_sha256)
             finally:
                 repo.close()
             print(json.dumps(result))

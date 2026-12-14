@@ -1,0 +1,493 @@
+[
+  {
+    "skill_id": "meeting-notes",
+    "version": 3,
+    "title": "Meeting Notes",
+    "category": "Meetings",
+    "summary": "Turn a conversation into decisions and next steps. See decisions, open questions and who owns each next step.",
+    "instructions": "Separate decisions already made, action items and open questions. Apply the saved order, otherwise lead with decisions. For each action, use only the owner and deadline stated in the notes. Write Owner needed or Deadline needed when missing. Flag contradictions. Never infer a deadline from an unrelated launch date. Ask for the notes if none were supplied.",
+    "origin": "Datavyx original English collection",
+    "license": "Datavyx first-party content",
+    "attribution": "Datavyx",
+    "discovery": {
+      "task": "Turn a conversation into decisions and next steps",
+      "scenarios": [
+        "recap a call",
+        "summarize a team discussion",
+        "organize a transcript",
+        "summarize a call",
+        "what did we decide",
+        "minutes from a discussion"
+      ],
+      "aliases": [
+        "meeting minutes",
+        "client calls",
+        "call recap",
+        "talked about",
+        "rough transcript",
+        "meeting recap",
+        "call notes",
+        "meeting summary",
+        "decisions and next steps",
+        "call transcript",
+        "discussion notes",
+        "summarize my meeting",
+        "discussion recap",
+        "recap the conversation"
+      ],
+      "avoid": [
+        "draft an email",
+        "before the meeting",
+        "send a reminder"
+      ],
+      "roles": [
+        "Team lead",
+        "Consultant"
+      ],
+      "needs": "Rough notes or a transcript from a call.",
+      "outcome": "See decisions, open questions and who owns each next step.",
+      "example_input": "We picked May 6 for launch. Jo will brief support. I still need to pick a venue.",
+      "example_output": "Decision — Launch May 6. Action — Jo to brief support, deadline needed. Open question — Which venue?",
+      "invitation": "Want to try the example or share a few lines from a call?",
+      "options": [
+        "Order",
+        "Owner and due date",
+        "Level of detail"
+      ],
+      "related": [
+        "follow-up-emails",
+        "action-item-tracker"
+      ],
+      "owner": "Datavyx editorial team",
+      "change_note": "English guided discovery with a fictional worked example.",
+      "review": "First-party draft with synthetic examples. Check relevance and factual accuracy before release.",
+      "missing_input": "No notes supplied. Ask for the notes or offer the example.",
+      "out_of_scope": "For a meeting that has not happened, offer an agenda instead of inventing decisions."
+    }
+  },
+  {
+    "skill_id": "weekly-report",
+    "version": 3,
+    "title": "Weekly Reports",
+    "category": "Reporting",
+    "summary": "Combine a week of updates into one team report. Show completed work, blockers and what comes next.",
+    "instructions": "Group the supplied updates under Done, Blocked and Next, or use the requested headings. Distinguish completed work from commitments. Mention the decision or help needed for each blocker. Preserve owners and dates when supplied. Flag missing deadlines and unclear or contradictory status. Use None reported for empty sections. Never invent progress.",
+    "origin": "Datavyx original English collection",
+    "license": "Datavyx first-party content",
+    "attribution": "Datavyx",
+    "discovery": {
+      "task": "Combine a week of updates into one team report",
+      "scenarios": [
+        "report to my manager every Friday",
+        "weekly progress",
+        "wrap up the week",
+        "Friday recap",
+        "weekly check in"
+      ],
+      "aliases": [
+        "weekly update",
+        "end of week",
+        "week in review",
+        "Friday update",
+        "this week",
+        "week's accomplishments",
+        "Friday summary",
+        "what shipped",
+        "last week",
+        "weekly roundup",
+        "manager update",
+        "weekly work summary"
+      ],
+      "avoid": [
+        "monthly report",
+        "annual report"
+      ],
+      "roles": [
+        "Manager",
+        "Team lead"
+      ],
+      "needs": "Highlights, blockers and plans from the week.",
+      "outcome": "Show completed work, blockers and what comes next.",
+      "example_input": "We shipped the dashboard. The help guide needs approval. Send it Monday.",
+      "example_output": "Done — Dashboard shipped. Blocked — Guide approval. Next — Send the guide Monday, owner needed.",
+      "invitation": "Would you like to turn a few updates into a weekly report?",
+      "options": [
+        "Headings",
+        "Audience",
+        "Length"
+      ],
+      "related": [
+        "project-status-update",
+        "executive-summary"
+      ],
+      "owner": "Datavyx editorial team",
+      "change_note": "English guided discovery with a fictional worked example.",
+      "review": "First-party draft with synthetic examples. Check relevance and factual accuracy before release.",
+      "missing_input": "Missing updates. Ask what was completed, blocked or planned.",
+      "out_of_scope": "Do not estimate time spent when hours are missing."
+    }
+  },
+  {
+    "skill_id": "follow-up-emails",
+    "version": 1,
+    "title": "Follow-up Emails",
+    "category": "Communication",
+    "summary": "Draft a follow-up after a customer conversation. Get a draft with the agreed next steps and a clear request.",
+    "instructions": "Draft a subject and a short message for review. Thank the recipient, list commitments as stated and ask one clear question if needed. Use placeholders for missing names. Leave out internal notes. Do not send the email, assume consent or invent a promise.",
+    "origin": "Datavyx original English collection",
+    "license": "Datavyx first-party content",
+    "attribution": "Datavyx",
+    "discovery": {
+      "task": "Draft a follow-up after a customer conversation",
+      "scenarios": [
+        "email after a call",
+        "follow up with a client",
+        "write a recap email",
+        "send next steps to a client"
+      ],
+      "aliases": [
+        "post meeting email",
+        "client follow up",
+        "follow up email",
+        "thank you after",
+        "after our call",
+        "after a demo",
+        "recap for the client",
+        "after the meeting",
+        "followup",
+        "write a follow up",
+        "email a recap"
+      ],
+      "avoid": [
+        "send automatically"
+      ],
+      "roles": [
+        "Consultant",
+        "Account manager"
+      ],
+      "needs": "Notes from the conversation and the intended recipient.",
+      "outcome": "Get a draft with the agreed next steps and a clear request.",
+      "example_input": "Alex asked for a quote. We promised it by Thursday.",
+      "example_output": "Subject — Your quote. Hi Alex, thanks for your time. We’ll send the quote by Thursday.",
+      "invitation": "Want a draft based on your most recent call?",
+      "options": [
+        "Tone",
+        "Sign-off",
+        "Length"
+      ],
+      "related": [
+        "meeting-notes",
+        "business-emails"
+      ],
+      "owner": "Datavyx editorial team",
+      "change_note": "English guided discovery with a fictional worked example.",
+      "review": "First-party draft with synthetic examples. Check relevance and factual accuracy before release.",
+      "missing_input": "Without any details, ask what was agreed.",
+      "out_of_scope": "Sending messages is outside this format."
+    }
+  },
+  {
+    "skill_id": "action-item-tracker",
+    "version": 1,
+    "title": "Action Item Tracker",
+    "category": "Meetings",
+    "summary": "Extract assigned work into a task list. Get a checklist with owners, due dates and known status.",
+    "instructions": "Extract only concrete actions. Use one row per action with task, owner, due date and status. Label any missing field as unknown. Distinguish suggestions from commitments. Flag conflicting ownership. Do not schedule reminders, monitor tasks or update an external system.",
+    "origin": "Datavyx original English collection",
+    "license": "Datavyx first-party content",
+    "attribution": "Datavyx",
+    "discovery": {
+      "task": "Extract assigned work into a task list",
+      "scenarios": [
+        "pull out commitments",
+        "sort tasks by owner",
+        "track outstanding work",
+        "turn notes into tasks"
+      ],
+      "aliases": [
+        "who owes what",
+        "who is doing what",
+        "tasks and owners",
+        "task list",
+        "to do list",
+        "action items",
+        "owners and due dates",
+        "task tracker",
+        "who owns what",
+        "extract tasks",
+        "open tasks",
+        "assigned tasks"
+      ],
+      "avoid": [
+        "set reminders",
+        "monitor automatically"
+      ],
+      "roles": [
+        "Coordinator",
+        "Project manager"
+      ],
+      "needs": "Notes with tasks or commitments.",
+      "outcome": "Get a checklist with owners, due dates and known status.",
+      "example_input": "Mia will send slides on Tuesday. The estimate still needs an owner.",
+      "example_output": "Send slides — Mia — Tuesday — open. Prepare estimate — owner needed — deadline needed — open.",
+      "invitation": "Want me to pull out who owes what?",
+      "options": [
+        "Columns",
+        "Grouping",
+        "Order"
+      ],
+      "related": [
+        "project-status-update",
+        "weekly-report"
+      ],
+      "owner": "Datavyx editorial team",
+      "change_note": "English guided discovery with a fictional worked example.",
+      "review": "First-party draft with synthetic examples. Check relevance and factual accuracy before release.",
+      "missing_input": "If there are no commitments, say so.",
+      "out_of_scope": "Do not create calendar events or claim automatic tracking."
+    }
+  },
+  {
+    "skill_id": "meeting-preparation",
+    "version": 1,
+    "title": "Meeting Preparation",
+    "category": "Meetings",
+    "summary": "Plan an agenda before a meeting. Get an agenda, key questions and a decision to aim for.",
+    "instructions": "Propose a short agenda tied to the objective. If a duration is supplied, keep all proposed time blocks within it. Suggest questions and a closing decision. Mark assumptions. Never describe planned actions as completed or invite anyone.",
+    "origin": "Datavyx original English collection",
+    "license": "Datavyx first-party content",
+    "attribution": "Datavyx",
+    "discovery": {
+      "task": "Plan an agenda before a meeting",
+      "scenarios": [
+        "prepare for a client call",
+        "get ready for a conversation",
+        "plan a workshop",
+        "plan a discussion"
+      ],
+      "aliases": [
+        "agenda",
+        "talking points",
+        "questions to ask",
+        "before a call",
+        "before the meeting",
+        "upcoming call",
+        "upcoming meeting",
+        "prep for a call",
+        "plan a meeting",
+        "prep for a meeting",
+        "client meeting tomorrow",
+        "prepare for a meeting"
+      ],
+      "avoid": [
+        "after our call"
+      ],
+      "roles": [
+        "Facilitator",
+        "Consultant"
+      ],
+      "needs": "Purpose, attendees and time available.",
+      "outcome": "Get an agenda, key questions and a decision to aim for.",
+      "example_input": "20 minutes with product and support to choose a launch date.",
+      "example_output": "5 min — Review constraints. 10 min — Compare dates. 5 min — Choose a date and an owner for the announcement.",
+      "invitation": "How long do you have and what decision do you need?",
+      "options": [
+        "Duration",
+        "Agenda style",
+        "Audience"
+      ],
+      "related": [
+        "meeting-notes"
+      ],
+      "owner": "Datavyx editorial team",
+      "change_note": "English guided discovery with a fictional worked example.",
+      "review": "First-party draft with synthetic examples. Check relevance and factual accuracy before release.",
+      "missing_input": "If the goal is missing, ask what the group should decide.",
+      "out_of_scope": "Calendar booking and invitations are outside this format."
+    }
+  },
+  {
+    "skill_id": "executive-summary",
+    "version": 1,
+    "title": "Executive Summary",
+    "category": "Reporting",
+    "summary": "Condense a long document for a decision maker. Get the key finding, supporting evidence and decision needed.",
+    "instructions": "Lead with the conclusion or explicit decision needed. Give the strongest supporting facts, caveats and the next step. Preserve amounts, currencies and time periods. Separate evidence from speculation. Do not invent a recommendation if the source offers no basis.",
+    "origin": "Datavyx original English collection",
+    "license": "Datavyx first-party content",
+    "attribution": "Datavyx",
+    "discovery": {
+      "task": "Condense a long document for a decision maker",
+      "scenarios": [
+        "brief the board",
+        "summarize a report",
+        "prepare a leadership brief",
+        "shorten a proposal"
+      ],
+      "aliases": [
+        "one page brief",
+        "executive brief",
+        "board summary",
+        "key takeaways",
+        "brief my boss",
+        "leadership summary",
+        "condense a report",
+        "for executives",
+        "short version",
+        "distill a document",
+        "for leadership",
+        "tldr",
+        "one pager"
+      ],
+      "avoid": [
+        "draft a reply"
+      ],
+      "roles": [
+        "Director",
+        "Analyst"
+      ],
+      "needs": "A report, proposal or long update and the intended reader.",
+      "outcome": "Get the key finding, supporting evidence and decision needed.",
+      "example_input": "Support volume rose 12% in May. We need approval for a two-week trial.",
+      "example_output": "Decision needed — Approve a two-week trial. Context — Support volume rose 12% in May. The cause is unknown.",
+      "invitation": "Want a short brief for a specific reader?",
+      "options": [
+        "Length",
+        "Audience",
+        "Decision first"
+      ],
+      "related": [
+        "project-status-update"
+      ],
+      "owner": "Datavyx editorial team",
+      "change_note": "English guided discovery with a fictional worked example.",
+      "review": "First-party draft with synthetic examples. Check relevance and factual accuracy before release.",
+      "missing_input": "If no report is provided, ask for the relevant excerpt.",
+      "out_of_scope": "Do not claim independent verification of supplied figures."
+    }
+  },
+  {
+    "skill_id": "project-status-update",
+    "version": 1,
+    "title": "Project Status Update",
+    "category": "Reporting",
+    "summary": "Explain project progress to stakeholders. See progress, risks and the next milestone in one update.",
+    "instructions": "Use the supplied evidence to describe progress, risks, decisions needed and next milestones. Flag uncertain dates and dependencies. Preserve stated status and avoid guessing a health rating. If an earlier date is disputed, show the discrepancy.",
+    "origin": "Datavyx original English collection",
+    "license": "Datavyx first-party content",
+    "attribution": "Datavyx",
+    "discovery": {
+      "task": "Explain project progress to stakeholders",
+      "scenarios": [
+        "update the client on progress",
+        "brief stakeholders on delivery",
+        "report a milestone",
+        "tell stakeholders where we stand"
+      ],
+      "aliases": [
+        "project update",
+        "stakeholder update",
+        "project health",
+        "status report",
+        "project progress",
+        "launch status",
+        "delivery update",
+        "project risks",
+        "project timeline",
+        "milestone update",
+        "progress report",
+        "where the project stands"
+      ],
+      "avoid": [
+        "this week",
+        "weekly update"
+      ],
+      "roles": [
+        "Project manager",
+        "Account manager"
+      ],
+      "needs": "Recent milestones, risks and target dates.",
+      "outcome": "See progress, risks and the next milestone in one update.",
+      "example_input": "Design approved. Testing needs sample data. Target is July 9.",
+      "example_output": "Progress — Design approved. Risk — Testing needs sample data. July 9 remains a target, not a confirmed delivery date.",
+      "invitation": "Want a concise update for stakeholders?",
+      "options": [
+        "Milestone order",
+        "Risks first",
+        "Audience"
+      ],
+      "related": [
+        "executive-summary",
+        "action-item-tracker"
+      ],
+      "owner": "Datavyx editorial team",
+      "change_note": "English guided discovery with a fictional worked example.",
+      "review": "First-party draft with synthetic examples. Check relevance and factual accuracy before release.",
+      "missing_input": "Ask which project or milestone the reader needs to know about.",
+      "out_of_scope": "Do not update external project trackers."
+    }
+  },
+  {
+    "skill_id": "business-emails",
+    "version": 1,
+    "title": "Business Emails",
+    "category": "Communication",
+    "summary": "Draft or improve a professional email. Get a clear subject and a message ready to review.",
+    "instructions": "Draft a subject and body with a clear request. Keep the original meaning and match the requested tone. Use placeholders for missing facts. Preserve dates, amounts and conditions. Do not send a message or make commitments on the user's behalf.",
+    "origin": "Datavyx original English collection",
+    "license": "Datavyx first-party content",
+    "attribution": "Datavyx",
+    "discovery": {
+      "task": "Draft or improve a professional email",
+      "scenarios": [
+        "write to a colleague",
+        "reply to a customer",
+        "ask for approval",
+        "make a message more polite"
+      ],
+      "aliases": [
+        "email draft",
+        "draft an email",
+        "professional email",
+        "rewrite my email",
+        "polite reply",
+        "respond to a client",
+        "business message",
+        "email my manager",
+        "rewrite this email",
+        "draft a response",
+        "polish an email",
+        "request approval",
+        "make this email"
+      ],
+      "avoid": [
+        "after a call",
+        "follow up",
+        "after our call",
+        "send automatically"
+      ],
+      "roles": [
+        "Manager",
+        "Client services"
+      ],
+      "needs": "Recipient, purpose and a few facts or an existing draft.",
+      "outcome": "Get a clear subject and a message ready to review.",
+      "example_input": "Ask Jordan to approve the revised schedule by Tuesday.",
+      "example_output": "Subject — Schedule approval. Hi Jordan, could you review and approve the revised schedule by Tuesday? Thanks!",
+      "invitation": "Who should read the message and what should they do?",
+      "options": [
+        "Tone",
+        "Length",
+        "Call to action"
+      ],
+      "related": [
+        "follow-up-emails"
+      ],
+      "owner": "Datavyx editorial team",
+      "change_note": "English guided discovery with a fictional worked example.",
+      "review": "First-party draft with synthetic examples. Check relevance and factual accuracy before release.",
+      "missing_input": "Ask for the purpose if the message has no request.",
+      "out_of_scope": "Do not send emails or claim delivery."
+    }
+  }
+]

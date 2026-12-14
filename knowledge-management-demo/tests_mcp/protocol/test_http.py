@@ -45,7 +45,7 @@ class HTTPFixture(unittest.TestCase):
         with socket.socket() as s:
             s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]
         cls.settings = test_settings(port=port, resource_url=f'http://127.0.0.1:{port}/mcp',
-                                     skills_enabled=cls.skills_enabled)
+                                     skills_enabled=cls.skills_enabled, guidance_enabled=getattr(cls, "guidance_enabled", False))
         connect = socket.socket.connect
         def guarded_connect(sock, address):
             # Windows asyncio creates loopback socketpairs on ephemeral ports.

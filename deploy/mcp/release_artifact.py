@@ -23,12 +23,16 @@ REQUIRED = {'knowledge-management-demo/mcp_backend/server.py',
             'knowledge-management-demo/requirements-mcp.lock.txt'}
 
 
+CATALOGS = {'knowledge-management-demo/fixtures/' + name for name in
+            ('skills-pilot.json', 'skills-guided-en.json', 'skills-example-monthly.json')}
+
+
 def allowed(name):
     p = PurePosixPath(name)
     if str(p) != name or p.is_absolute() or '..' in p.parts or '\\' in name or ':' in name:
         return False
-    if name in {'knowledge-management-demo/requirements-mcp.lock.txt', 'knowledge-management-demo/mcp-config.env.example',
-                'knowledge-management-demo/fixtures/skills-pilot.json'}:
+    if name in CATALOGS or name in {'knowledge-management-demo/requirements-mcp.lock.txt',
+                                   'knowledge-management-demo/mcp-config.env.example'}:
         return True
     if name.startswith(('knowledge-management-demo/mcp_backend/', 'knowledge-management-demo/tests_mcp/')):
         return p.suffix in {'.py', '.md'}
@@ -60,11 +64,20 @@ def build(root, remote_ref, output,allow_unrelated_dirty=False):
     names = git(root, 'ls-tree', '-r', '--name-only', commit).decode('utf-8').splitlines()
     files = {name: git(root, 'show', f'{commit}:{name}') for name in sorted(names) if allowed(name)}
     if not REQUIRED <= files.keys(): raise ValueError('The commit is missing required MCP files.')
-    manifest = {'format': 1, 'data_contract':3, 'account_closure':1, 'permanent_erasure':False, 'commit': commit, 'runtime': 'python3.12',
+    # Keep operator-imported data separate from runtime files. The shared retention
+    # verifier accepts only the original runtime paths, including on older servers.
+    catalogs = {name: files.pop(name) for name in sorted(CATALOGS & files.keys())}
+    manifest = {'catalogs': {k: {'sha256': sha(v), 'size': len(v)} for k, v in catalogs.items()},
+        'format': 1, 'data_contract':3, 'account_closure':1, 'permanent_erasure':False, 'commit': commit, 'runtime': 'python3.12',
         'files': {name: {'sha256': sha(value), 'size': len(value)} for name, value in files.items()}}
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
     if output.exists(): raise ValueError('The artifact already exists; reuse or explicitly choose another path.')
+    if catalogs:
+        destination = output.with_suffix('.catalogs')
+        destination.mkdir()
+        for name, content in catalogs.items():
+            (destination / PurePosixPath(name).name).write_bytes(content)
     with tarfile.open(output, 'w') as archive:
         for name, value in {'MCP-MANIFEST.json': json.dumps(manifest, sort_keys=True).encode(), **files}.items():
             member = tarfile.TarInfo(name); member.size = len(value); member.mode = 0o644
@@ -89,6 +102,9 @@ def verify(archive_path, expected_sha, expected_commit):
         if manifest.get('permanent_erasure') is not False:
             raise ValueError('This release must not reopen permanent erasure, including during recovery.')
         files = manifest.get('files', {})
+        catalogs = manifest.get('catalogs', {})
+        if not isinstance(catalogs, dict) or not catalogs.keys() <= CATALOGS or catalogs.keys() & files.keys():
+            raise ValueError('Unexpected external catalog names.')
         if not REQUIRED <= files.keys() or set(names) != set(files) | {'MCP-MANIFEST.json'}:
             raise ValueError('Manifest file set mismatch.')
         values = {}
@@ -137,11 +153,16 @@ def compare_git(root,ref,archive_path,expected_sha,expected_commit):
     if not ref.startswith('origin/'):raise ValueError('An explicit pushed reference is required.')
     manifest,_=verify(archive_path,expected_sha,expected_commit)
     reference=git(root,'rev-parse',ref).decode().strip()
-    for name,entry in manifest['files'].items():
+    catalogs = manifest.get('catalogs', {})
+    for name, entry in catalogs.items():
+        path = Path(archive_path).with_suffix('.catalogs') / PurePosixPath(name).name
+        if path.is_symlink() or path.stat().st_size != entry['size'] or sha(path.read_bytes()) != entry['sha256']:
+            raise ValueError('External catalog differs from the locked manifest.')
+    for name,entry in {**manifest['files'], **catalogs}.items():
         content=git(root,'show',f'{reference}:{name}')
         if sha(content)!=entry['sha256']:raise ValueError('Git runtime differs from the verified candidate.')
     current={n for n in git(root,'ls-tree','-r','--name-only',reference).decode().splitlines() if allowed(n)}
-    if current!=set(manifest['files']):raise ValueError('Git runtime file set differs from the verified candidate.')
+    if current != set(manifest['files']) | set(catalogs):raise ValueError('Git runtime file set differs from the verified candidate.')
     return {'status':'runtime_matches_git','candidate_commit':expected_commit,'ref_commit':reference,'files':len(current)}
 
 

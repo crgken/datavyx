@@ -12,10 +12,32 @@ Instruction = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 RuleText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
 Version = Annotated[int, Field(ge=1)]
 Library = Literal['public', 'personal', 'assistant']
+PublicId = Annotated[str, StringConstraints(pattern=r'^[a-z][a-z0-9-]{2,79}$')]
+
+
+class Discovery(StrictModel):
+    language: Literal['en'] = 'en'
+    task: Name
+    scenarios: list[Name] = Field(min_length=1, max_length=12)
+    aliases: list[Name] = Field(min_length=1, max_length=24)
+    roles: list[Name] = Field(default_factory=list, max_length=8)
+    avoid: list[Name] = Field(default_factory=list, max_length=8)
+    needs: Summary
+    outcome: Summary
+    example_input: RuleText
+    example_output: RuleText
+    options: list[Name] = Field(min_length=1, max_length=8)
+    invitation: Summary
+    related: list[PublicId] = Field(default_factory=list, max_length=8)
+    owner: Name
+    change_note: Summary
+    review: Summary
+    missing_input: Summary
+    out_of_scope: Summary
 
 
 class CatalogSkill(StrictModel):
-    skill_id: Annotated[str, StringConstraints(pattern=r'^[a-z][a-z0-9-]{2,79}$')]
+    skill_id: PublicId
     version: Version
     title: Name
     summary: Summary
@@ -25,6 +47,10 @@ class CatalogSkill(StrictModel):
     license: Name
     attribution: Summary
     state: Literal['published', 'withdrawn'] = 'published'
+    discovery: Discovery | None = None
+    listed: bool = True
+    reason: Summary | None = None
+    replacement: PublicId | None = None
 
 
 class PersonalRule(StrictModel):
@@ -44,6 +70,17 @@ class ListSkills(Versioned):
     category: Name | None = None
     offset: int = Field(default=0, ge=0, le=100000)
     limit: int = Field(default=15, ge=1, le=50)
+    recommend: bool = Field(default=False, description='Match a short task description across personal and public formats. Do not send raw notes.')
+    related_to: PublicId | None = Field(default=None, description='Optional public ID for a single follow-up suggestion.')
+    exclude: list[PublicId] = Field(default_factory=list, max_length=30, description='Skip these public IDs for this request only.')
+
+    @model_validator(mode='after')
+    def recommendation_scope(self):
+        if self.recommend and self.library != 'public':
+            raise ValueError('Use the public library to request recommendations.')
+        if not self.recommend and (self.related_to or self.exclude):
+            raise ValueError('Suggestion filters require recommend=true.')
+        return self
 
 
 class GetSkill(Versioned):
@@ -90,10 +127,13 @@ class UpdateSkill(Versioned):
     add_rule: PersonalRule | None = None
     remove_rule: RuleText | None = None
     instructions: Instruction | None = None
+    reset_rules: bool = False
 
     @model_validator(mode='after')
     def require_change(self):
-        if all(value is None for value in (self.enabled, self.public_version, self.add_rule, self.remove_rule, self.instructions)):
+        if self.reset_rules and (self.add_rule or self.remove_rule):
+            raise ValueError('Reset or edit individual rules separately.')
+        if not self.reset_rules and all(value is None for value in (self.enabled, self.public_version, self.add_rule, self.remove_rule, self.instructions)):
             raise ValueError('Provide a skill change.')
         return self
 
@@ -105,10 +145,16 @@ class ConfigureAssistant(Versioned):
     skill_ids: list[Identifier] | None = Field(default=None, max_length=30)
     add_rule: PersonalRule | None = None
     remove_rule: RuleText | None = None
+    suggestions_enabled: bool | None = None
+    dismiss: PublicId | None = None
+    reconsider: PublicId | None = None
 
     @model_validator(mode='after')
     def require_change(self):
-        if all(value is None for value in (self.name, self.skill_ids, self.add_rule, self.remove_rule)):
+        if self.dismiss and self.reconsider:
+            raise ValueError('Change one recommendation preference at a time.')
+        if all(value is None for value in (self.name, self.skill_ids, self.add_rule, self.remove_rule,
+                                           self.suggestions_enabled, self.dismiss, self.reconsider)):
             raise ValueError('Provide an assistant change.')
         if self.skill_ids is not None and len(set(self.skill_ids)) != len(self.skill_ids):
             raise ValueError('Assistant skills must be unique.')
@@ -116,6 +162,7 @@ class ConfigureAssistant(Versioned):
 
 
 class SkillSummary(StrictModel):
+    library: Library = 'public'
     skill_id: Identifier
     title: Name
     summary: Summary
@@ -124,12 +171,19 @@ class SkillSummary(StrictModel):
     public_skill_id: Identifier | None = None
     public_version: Version | None = None
     available: bool = True
+    needs: Summary | None = None
+    outcome: Summary | None = None
+    rule_count: int = 0
+    reason: Summary | None = None
+    replacement: PublicId | None = None
 
 
 class SkillPage(StrictModel):
     workspace_id: Identifier
     rows: list[SkillSummary]
     next_offset: int | None
+    guidance: Literal['ask', 'choose', 'no_match', 'off'] | None = None
+    question: Summary | None = None
 
 
 class SkillResult(StrictModel):
@@ -141,6 +195,11 @@ class SkillResult(StrictModel):
     origin: Summary | None = None
     license: Name | None = None
     attribution: Summary | None = None
+    example_input: RuleText | None = None
+    example_output: RuleText | None = None
+    invitation: Summary | None = None
+    options: list[Name] = Field(default_factory=list)
+    change_note: Summary | None = None
 
 
 class GetAssistant(Versioned):
@@ -153,6 +212,8 @@ class AssistantResult(StrictModel):
     version: int = Field(ge=0)
     skills: list[SkillSummary]
     rules: list[RuleText]
+    suggestions_enabled: bool = True
+    dismissed: list[PublicId] = Field(default_factory=list)
     rule_sources: list[PersonalRule] | None = None
 
 

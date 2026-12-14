@@ -1,0 +1,44 @@
+[
+  {
+    "skill_id": "monthly-reports",
+    "version": 1,
+    "title": "Monthly Reports",
+    "category": "Reporting",
+    "summary": "Summarize a month of team outcomes. Get monthly highlights and next priorities.",
+    "instructions": "Use only stated outcomes. Group by month and distinguish plans from results.",
+    "origin": "Datavyx original English collection",
+    "license": "Datavyx first-party content",
+    "attribution": "Datavyx",
+    "discovery": {
+      "task": "Summarize a month of team outcomes",
+      "scenarios": [
+        "month end review"
+      ],
+      "aliases": [
+        "monthly recap",
+        "monthly update",
+        "month in review"
+      ],
+      "avoid": [],
+      "roles": [
+        "Team lead"
+      ],
+      "needs": "Updates from the month.",
+      "outcome": "Get monthly highlights and next priorities.",
+      "example_input": "In May we opened two stores. June training is planned.",
+      "example_output": "May — Two stores opened. Next — June training.",
+      "invitation": "Want to share the month's highlights?",
+      "options": [
+        "Length"
+      ],
+      "related": [
+        "weekly-report"
+      ],
+      "owner": "Datavyx editorial team",
+      "change_note": "English guided discovery with a fictional worked example.",
+      "review": "First-party draft with synthetic examples. Check relevance and factual accuracy before release.",
+      "missing_input": "Ask for the month.",
+      "out_of_scope": "Never infer growth without a baseline."
+    }
+  }
+]

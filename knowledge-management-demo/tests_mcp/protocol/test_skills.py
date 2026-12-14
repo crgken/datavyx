@@ -47,6 +47,8 @@ class SkillsProtocolTests(HTTPFixture):
         async def run():
             async with Client(AuthenticatedTransport(self.settings.resource_url, token), cache=None) as client:
                 initial = await call(client, 'get_assistant')
+                disabled = await call(client, 'list_skills', library='public', recommend=True, text='meeting')
+                self.assertEqual(disabled['guidance'], 'off')
                 self.assertEqual(initial['name'], 'My Assistant')
                 self.assertEqual(initial['workspace_id'], dataset)
                 self.assertEqual(initial['skills'], [])

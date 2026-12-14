@@ -62,7 +62,7 @@ class ReleaseTests(unittest.TestCase):
             manifest_path.write_text(json.dumps(forged))
             with self.assertRaises(ValueError): release.verify_installed(folder/'release', 'a'*40, path, checksum)
 
-    def test_only_curated_starter_catalog_is_packaged_from_fixtures(self):
+    def test_legacy_catalog_archive_remains_verifiable(self):
         catalog = 'knowledge-management-demo/fixtures/skills-pilot.json'
         self.assertTrue((ROOT / catalog).is_file())
         self.assertTrue(release.allowed(catalog))
@@ -129,7 +129,7 @@ class ReleaseTests(unittest.TestCase):
                 if args==('status','--porcelain'):return b' M local-change\n'
                 if args==('diff','HEAD','--name-only','-z'):return changed
                 if args==('ls-files','--others','--exclude-standard','-z'):return untracked
-                if args[:2]==('ls-tree','-r'):return '\n'.join(sorted(release.REQUIRED)).encode()
+                if args[:2]==('ls-tree','-r'):return '\n'.join(sorted(release.REQUIRED | release.CATALOGS)).encode()
                 if args[0]=='show':return b'pass\n'
                 raise AssertionError(args)
             return fake
@@ -138,6 +138,13 @@ class ReleaseTests(unittest.TestCase):
                 with self.assertRaises(ValueError):release.build(folder,'origin/retention',folder/'strict.tar')
                 result=release.build(folder,'origin/retention',folder/'scoped.tar',allow_unrelated_dirty=True)
                 manifest,_=release.verify(folder/'scoped.tar',result['sha256'],'a'*40)
+                self.assertEqual(set(manifest['catalogs']), release.CATALOGS)
+                self.assertFalse(release.CATALOGS.intersection(manifest['files']))
+                args = (folder, 'origin/retention', folder/'scoped.tar', result['sha256'], 'a'*40)
+                release.compare_git(*args)
+                (folder/'scoped.catalogs'/'skills-guided-en.json').write_bytes(b'changed')
+                with self.assertRaises(ValueError):
+                    release.compare_git(*args)
                 self.assertNotIn('.gitignore',manifest['files']);self.assertEqual(manifest['account_closure'],1)
             for changed,untracked in [(b'knowledge-management-demo/mcp_backend/server.py\0',b''),
                 (b'docs/notes.md\0',b'deploy/mcp/uncommitted.py\0')]:

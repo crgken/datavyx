@@ -28,6 +28,7 @@ class Settings:
     purge_ledger_dir: str = ''
     purge_ledger_secret: str = field(default='',repr=False)
     skills_enabled: bool = False
+    guidance_enabled: bool = False
 
     def __post_init__(self):
         uri = urlsplit(self.uri)
@@ -61,6 +62,7 @@ class Settings:
                 'INVALID_CONFIGURATION','Production audience must identify this canonical MCP resource.')
         require(type(self.recording_enabled) is bool, 'INVALID_CONFIGURATION', 'Recording mode must be boolean.')
         require(type(self.skills_enabled) is bool, 'INVALID_CONFIGURATION', 'Skills mode must be boolean.')
+        require(type(self.guidance_enabled) is bool, 'INVALID_CONFIGURATION', 'Guidance mode must be boolean.')
         require(self.mode=='test' or bool(self.purge_ledger_dir) and Path(self.purge_ledger_dir).is_absolute(),
                 'INVALID_CONFIGURATION','Production requires an explicit persistent erasure ledger directory.')
         require(self.mode=='test' or len(self.purge_ledger_secret)>=32,'INVALID_CONFIGURATION',
@@ -71,6 +73,8 @@ class Settings:
         try:
             recording = os.getenv('MCP_RECORDING_ENABLED','0')
             skills = os.getenv('MCP_SKILLS_ENABLED', '0')
+            guidance = os.getenv('MCP_GUIDANCE_ENABLED', '0')
+            require(guidance in {'0', '1'}, 'INVALID_CONFIGURATION', 'MCP_GUIDANCE_ENABLED must be 0 or 1.')
             require(recording in {'0','1'}, 'INVALID_CONFIGURATION', 'MCP_RECORDING_ENABLED must be 0 or 1.')
             require(skills in {'0', '1'}, 'INVALID_CONFIGURATION', 'MCP_SKILLS_ENABLED must be 0 or 1.')
             return cls(uri=os.environ['MCP_NEO4J_URI'],database=os.getenv('MCP_NEO4J_DATABASE','neo4j'),
@@ -84,6 +88,7 @@ class Settings:
                 mode=os.getenv('MCP_MODE','production'),max_records=int(os.getenv('MCP_MAX_RECORDS','10000')),
                 organization=os.getenv('MCP_AUTH_ORGANIZATION',''), recording_enabled=recording=='1',
                 skills_enabled=skills=='1',
+                guidance_enabled=guidance=='1',
                 recording_actors=tuple(s.strip() for s in os.getenv('MCP_RECORDING_ACTORS','').split(',') if s.strip()),
                 purge_ledger_dir=os.getenv('MCP_PURGE_LEDGER_DIR',''),purge_ledger_secret=os.getenv('MCP_PURGE_LEDGER_SECRET',''))
         except (KeyError, ValueError):

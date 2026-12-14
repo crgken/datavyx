@@ -25,7 +25,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--env', required=True); parser.add_argument('--python', required=True)
     parser.add_argument('--backend', required=True)
-    parser.add_argument('--action', choices=['check-config','migrate','rollback-check','erasure-audit','erasure-reconcile','erasure-apply'], required=True)
+    parser.add_argument('--action', choices=['check-config','migrate','rollback-check','erasure-audit','erasure-reconcile','erasure-apply','preview-skills','import-skills'], required=True)
+    parser.add_argument('--catalog')
+    parser.add_argument('--catalog-sha256')
     parser.add_argument('--dataset')
     parser.add_argument('--authorized-commit',default='')
     parser.add_argument('--candidate', action='store_true')
@@ -50,7 +52,15 @@ def main():
             raise ValueError('Production preparation requires the canonical resource and closed recording.')
         # No dotenv interpolation, shell, inherited model env or command-string composition.
         child_env={'PATH':os.environ.get('PATH',''),'PYTHONDONTWRITEBYTECODE':'1',**values}
-        if args.action.startswith('erasure-'):
+        if args.action in {'preview-skills', 'import-skills'}:
+            if not args.catalog or not Path(args.catalog).is_absolute():
+                raise ValueError('Select a specific reviewed JSON file.')
+            command=[args.python,'-m','mcp_backend','--'+args.action,args.catalog]
+            if args.action == 'import-skills':
+                if not re.fullmatch('[0-9a-f]{64}',args.catalog_sha256 or ''):
+                    raise ValueError('Supply a reviewed content hash.')
+                command.extend(['--catalog-sha256',args.catalog_sha256])
+        elif args.action.startswith('erasure-'):
             if not args.dataset:raise ValueError('An exact recovery dataset is required.')
             command=[args.python,'-m','scripts.mcp_erasure_recovery','--dataset',args.dataset,'--action',args.action.removeprefix('erasure-')]
             if args.authorized_commit:

@@ -16,7 +16,7 @@ from mcp_backend.migrations.snapshot import export_snapshot,restore_test_snapsho
 from mcp_backend.neo4j_repository import Repository
 from mcp_backend.permissions import PUBLIC_PERMISSIONS
 from mcp_backend.records import Records
-from mcp_backend.skill_contracts import AddSkill
+from mcp_backend.skill_contracts import AddSkill, ConfigureAssistant
 from mcp_backend.skills import Skills
 from tests_mcp.integration.test_ingestion import sample
 from tests_mcp.support import test_settings
@@ -81,7 +81,10 @@ class AccountCloseTests(unittest.TestCase):
         skills = Skills(self.repo)
         skills.add_skill(scope, AddSkill(request_id='synthetic-private-skill', title='周报',
                          summary='候选审阅', instructions='先检查待核验事项。', add_to_assistant=True))
+        skills.configure_assistant(scope, ConfigureAssistant(request_id='mute-suggestions', expected_version=1,
+                                                               suggestions_enabled=False))
         snapshot = export_snapshot(self.repo, scope.dataset)
+        self.assertIn('suggestions_enabled', str(snapshot['body']['nodes']))
         self.assertTrue({'KDPersonalSkill', 'KDSkillAssistant'} <= {n['label'] for n in snapshot['body']['nodes']})
         self.close.block(self.actor, 'identity-verified-skill-case')
         self.close.erase(self.actor)

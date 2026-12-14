@@ -313,9 +313,24 @@ class QueryResult(PageResult):
     unit: str | None = None
 
 
+class SkillReceipt(StrictModel):
+    schema_version: Literal['1.0'] = SCHEMA_VERSION
+    operation: Literal['add_skill', 'update_skill', 'configure_assistant']
+    status: Literal['applied', 'noop']
+    request_id: RequestId
+    receipt_id: Identifier
+    revision: int = Field(ge=0)
+    workspace_id: Identifier
+    skill_id: Identifier | None = None
+    skill_version: int | None = None
+    assistant_version: int | None = None
+    idempotent: bool = False
+    current_state: Literal['current', 'changed'] = 'current'
+
+
 class ReceiptResult(StrictModel):
     found: bool
-    receipt: RecordReceipt | OperationReceipt | PurgedReceipt | None = None
+    receipt: RecordReceipt | OperationReceipt | PurgedReceipt | SkillReceipt | None = None
 
 
 class OperationReceipt(StrictModel):

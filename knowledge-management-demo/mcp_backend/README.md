@@ -1,6 +1,6 @@
 # Deterministic knowledge MCP backend
 
-Development branch: `codex/mcp-neo4j`. Current unit status is in
+English candidate 0.3.0-rc.1 is developed on `codex/datavyx-skills`. Earlier unit status is in
 [the progress record](../../docs/50-运行记录/MCP改造开发进度-2026-11-12.md).
 The approved mutation extension and its actual status are in
 [M00–M09 progress](../../docs/50-运行记录/MCP修改删除开发进度-2026-11-12.md).
@@ -45,6 +45,60 @@ python3 scripts/start_mcp_test_db.py
 The test repository refuses production 17693 and the legacy semantic port 17695.
 Fixtures contain synthetic data only. Cleanup is bound to the test instance and
 the exact generated `mcp-test-*` datasets.
+
+## Skills pilot
+
+This candidate adds six tools for a curated library, personal formats and My Assistant.
+The English starter catalog includes Meeting Notes, Weekly Reports and Release Review.
+Version 2 keeps the original IDs. Existing users keep their pinned versions and rules
+until they request an upgrade. The original words in a user's instructions are retained.
+The client applies the selected format to the material in the current conversation.
+Datavyx never runs the text as code or generates a report on the server.
+
+The pilot is opt-in with `MCP_SKILLS_ENABLED=1`. Use the isolated MCP configuration
+for development and apply `python -m mcp_backend --migrate` before importing
+the catalog. An operator with database access can publish the three starter
+skills with `python -m mcp_backend --import-skills fixtures/skills-pilot.json`.
+The import is atomic and can be replayed. Each manifest row carries the skill
+ID, version, title, summary, category, instructions, origin, license and
+attribution. Publish changed instructions as a new version. To withdraw a
+version, import its original row with `"state": "withdrawn"`.
+
+In a connected chat, browse the public library, add a skill to your assistant,
+and ask to save a personal rule. In a fresh chat, select the app and ask to use
+your assistant on a new task. The assistant loads its general rules and skill
+summaries, then retrieves the selected skill's pinned public version and private
+rules. Select the app again if the client needs a new tool call in a later message.
+After an uncertain write, use `get_receipt` with the original request ID and the
+personal workspace ID returned by the skill tools.
+
+Pilot writes use the existing record and update permissions and recording gate.
+The catalog uses text instructions. Review and prepare third-party text and
+its provenance before importing. Use `MCP_SKILLS_ENABLED=0` to hide and reject
+the six pilot tools while retaining saved configuration.
+
+### English acceptance walkthrough
+
+Use a separate test account and fictional examples. Start a new chat for each step
+and select Datavyx if your client requires it.
+
+1. “Find Meeting Notes in Datavyx, save it to my collection and add it to My Assistant.
+   Save this preference for Meeting Notes. Put decisions I need to make first, then
+   show each task with an owner and a deadline.”
+2. “Use my Meeting Notes from Datavyx. We agreed on a May 6 launch. I need to
+   choose a venue. Sam will send the brief by Friday. Jo will update the site.”
+   Expect the venue decision first, Sam's Friday deadline and a missing deadline for
+   Jo. May 6 is the launch date. No new preferences should be saved.
+3. “Add Weekly Reports to My Assistant. For weekly reports, use Done, Blocked and
+   Next in that order.” In a fresh chat, ask “Use my Weekly Reports from Datavyx.
+   The dashboard shipped. The guide needs approval. Send it on Monday.”
+   Verify that the meeting format was not applied and the guide is still pending.
+4. “Use Release Review from the public library. Staging passed. The team says the
+   site is live.” Expect “Production release unconfirmed” and the missing evidence.
+
+Repeat with a second account to check isolation. A protocol test proves retrieval
+only. Verify registration, authorization, actual responses and disconnect in the
+target client before making release claims.
 
 ## Authentication integration requirements
 

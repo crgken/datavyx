@@ -13,6 +13,20 @@ def request_key(scope, request_id):
     return digest([scope.actor, scope.client_id, scope.workspace_id, request_id])
 
 
+def skill_receipt_state(tx, scope, receipt):
+    if receipt.get('skill_id'):
+        skill = tx.run('MATCH (s:KDPersonalSkill {id:$id,dataset:$d,actor:$actor}) RETURN s.version AS version',
+                       id=receipt['skill_id'], d=scope.dataset, actor=scope.actor).single()
+        if not skill or skill['version'] != receipt['skill_version']:
+            return 'changed'
+    if receipt.get('assistant_version') is not None:
+        assistant = tx.run('MATCH (a:KDSkillAssistant {id:$id,dataset:$d,actor:$actor}) RETURN a.version AS version',
+                           id=scope.workspace_id, d=scope.dataset, actor=scope.actor).single()
+        if (assistant['version'] if assistant else 0) != receipt['assistant_version']:
+            return 'changed'
+    return 'current'
+
+
 class Ingestion:
     def __init__(self, repository):
         self.repo = repository
@@ -23,7 +37,9 @@ class Ingestion:
             row = tx.run('MATCH (r:KDMCPRequest {dataset:$d,id:$id}) RETURN r.receipt AS receipt,properties(r) AS request',
                          d=scope.dataset, id=request_key(scope, data.request_id)).single()
             receipt=json.loads(row['receipt']) if row else None
-            if receipt and receipt.get('schema_version','1.0')=='1.0':
+            if receipt and receipt.get('operation') in {'add_skill', 'update_skill', 'configure_assistant'}:
+                receipt['current_state'] = skill_receipt_state(tx, scope, receipt)
+            elif receipt and receipt.get('schema_version','1.0')=='1.0':
                 receipt['current_state']=self._receipt_state(tx,scope,receipt)
                 if not data.include_history:receipt=self._safe_receipt(receipt)
             elif receipt and receipt.get('status')!='purged':

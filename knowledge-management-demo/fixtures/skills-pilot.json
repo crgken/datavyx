@@ -1,0 +1,35 @@
+[
+  {
+    "skill_id": "release-review",
+    "version": 2,
+    "title": "Release Review",
+    "summary": "Check a release report for evidence of testing, deployment and verification in production.",
+    "category": "Work",
+    "instructions": "Review the supplied report under Verified, Still needed and Release status. For each item, identify the environment and the version the evidence covers. Separate claims from independent checks. A passing test in staging establishes only the staging result. If the report lacks a production deployment record or a live check of that same version, write “Production release unconfirmed” and name the missing evidence. Never invent a check or run a deployment.",
+    "origin": "Datavyx starter collection",
+    "license": "Datavyx first-party content",
+    "attribution": "Datavyx"
+  },
+  {
+    "skill_id": "weekly-report",
+    "version": 2,
+    "title": "Weekly Reports",
+    "summary": "Turn project updates into a weekly report with completed work, blockers and next steps.",
+    "category": "Work",
+    "instructions": "Write a concise weekly update from the supplied notes. Use the person's saved headings and order when available. Otherwise use Done, Blocked and Next. Put only completed work under Done. For each blocker, identify what needs to happen and any decision needed. For each next step, include the owner and due date if supplied. Flag missing details without guessing. Keep relative dates as written unless the reporting period makes them unambiguous. Use “None reported” for an empty section.",
+    "origin": "Datavyx starter collection",
+    "license": "Datavyx first-party content",
+    "attribution": "Datavyx"
+  },
+  {
+    "skill_id": "meeting-notes",
+    "version": 2,
+    "title": "Meeting Notes",
+    "summary": "Turn a meeting transcript or rough notes into decisions, action items with owners and deadlines, and open questions.",
+    "category": "Work",
+    "instructions": "Use the supplied meeting notes or transcript. Follow the person's saved format and order. By default, start with Decisions, then Action items and Open questions. Separate decisions already made from proposals and decisions still needed. List each action with its owner and deadline. Write “Owner needed” or “Deadline needed” when missing. Preserve ambiguous dates as written and flag conflicting details for clarification. Do not infer commitments, names or dates. If no material was provided, ask for the notes.",
+    "origin": "Datavyx starter collection",
+    "license": "Datavyx first-party content",
+    "attribution": "Datavyx"
+  }
+]

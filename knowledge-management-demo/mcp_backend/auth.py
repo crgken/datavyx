@@ -61,7 +61,7 @@ class Authentication:
         return Identity(digest([self.settings.issuer,subject]),self.settings.issuer,subject,client,
                         permissions,claims['exp'],hashlib.sha256(token.encode()).hexdigest())
 
-    def scope(self,identity,workspace_id=None):
+    def scope(self,identity,workspace_id=None,*,personal=False):
         def resolve(tx):
             require(identity.expires>time.time(),'UNAUTHENTICATED','Token expired.',401)
             from .account_state import AccountState
@@ -72,7 +72,10 @@ class Authentication:
             if not selected:
                 row=tx.run('MATCH (m:KDWorkspaceMember {actor:$a,enabled:true}) '
                     'MATCH (w:KDWorkspace {id:m.workspace_id,status:"active"}) WHERE w.dataset=m.dataset '
-                    'RETURN w.id AS id ORDER BY CASE WHEN w.kind="personal" THEN 0 ELSE 1 END,w.id LIMIT 1',a=identity.actor).single()
+                    'AND (($personal AND w.kind="personal" AND w.owner_actor=$a) '
+                    'OR (NOT $personal AND NOT coalesce(w.skill_storage,false))) '
+                    'RETURN w.id AS id ORDER BY CASE WHEN w.kind="personal" THEN 0 ELSE 1 END,w.id LIMIT 1',
+                    a=identity.actor,personal=personal).single()
                 if row:selected=row['id']
                 else:
                     self.repo.metadata_lock(tx)
@@ -80,15 +83,21 @@ class Authentication:
                     AccountState(self.settings).check_actor(tx,identity.actor)
                     # Same deterministic account binding as the existing login,
                     # without importing its model runtime or credential config.
-                    selected='personal:'+identity.actor
+                    legacy = personal and tx.run(
+                        'MATCH (m:KDWorkspaceMember {actor:$a,enabled:true}) '
+                        'MATCH (w:KDWorkspace {id:m.workspace_id,status:"active"}) WHERE w.dataset=m.dataset '
+                        'AND NOT (coalesce(w.kind,"")="personal" AND coalesce(w.owner_actor,"")=$a) '
+                        'RETURN w.id AS id LIMIT 1', a=identity.actor).single() is not None
+                    selected=('personal-skills:' if legacy else 'personal:')+identity.actor
                     tx.run('MERGE (w:KDWorkspace {id:$id}) ON CREATE SET w.dataset=$id,w.kind="personal",'
-                        'w.name="Personal knowledge",w.status="active",w.owner_actor=$a,w.created_at=$now '
+                        'w.name="Personal knowledge",w.status="active",w.owner_actor=$a,w.created_at=$now,w.skill_storage=$legacy '
                         'MERGE (m:KDWorkspaceMember {id:$member}) ON CREATE SET m.workspace_id=$id,m.dataset=$id,'
                         'm.actor=$a,m.role="owner",m.enabled=true,m.created_at=$now',
-                        id=selected,a=identity.actor,member=digest([selected,identity.actor]),now=time.time()).consume()
+                        id=selected,a=identity.actor,member=digest([selected,identity.actor]),now=time.time(),legacy=legacy).consume()
             row=tx.run('MATCH (m:KDWorkspaceMember {workspace_id:$w,actor:$a,enabled:true}) '
                 'MATCH (w:KDWorkspace {id:m.workspace_id,status:"active"}) WHERE m.dataset=w.dataset '
-                'RETURN w.dataset AS dataset',w=selected,a=identity.actor).single()
+                'AND (NOT $personal OR (w.kind="personal" AND w.owner_actor=$a)) '
+                'RETURN w.dataset AS dataset',w=selected,a=identity.actor,personal=personal).single()
             require(row,'PERMISSION_DENIED','The requested workspace is not available.',403)
             scope=Scope(identity.actor,identity.client_id,selected,row['dataset'],identity.permissions,identity.expires,identity.token_hash)
             self.repo.authorize(tx,scope)

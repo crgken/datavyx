@@ -37,12 +37,15 @@ class AuthenticatedTransport:
     async def __aexit__(self, *args): return await self.stack.__aexit__(*args)
 
 
-class HTTPProtocolTests(unittest.TestCase):
+class HTTPFixture(unittest.TestCase):
+    skills_enabled = False
+
     @classmethod
     def setUpClass(cls):
         with socket.socket() as s:
             s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]
-        cls.settings = test_settings(port=port, resource_url=f'http://127.0.0.1:{port}/mcp')
+        cls.settings = test_settings(port=port, resource_url=f'http://127.0.0.1:{port}/mcp',
+                                     skills_enabled=cls.skills_enabled)
         connect = socket.socket.connect
         def guarded_connect(sock, address):
             # Windows asyncio creates loopback socketpairs on ephemeral ports.
@@ -89,6 +92,8 @@ class HTTPProtocolTests(unittest.TestCase):
         except HTTPError as response:
             return response.code, response.headers, response.read()
 
+
+class HTTPProtocolTests(HTTPFixture):
     def test_health_auth_challenge_and_resource_discovery(self):
         self.assertEqual(self.request('/health/live')[0], 200)
         self.assertEqual(self.request('/health/ready')[0], 200)

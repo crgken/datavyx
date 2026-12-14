@@ -42,10 +42,12 @@ class Repository:
     def migrate(self):
         # DDL is explicit, never run while importing a package or on tool calls.
         with self.driver.session(database=self.settings.database) as session:
-            for label in ('KDObject','KDFact','KDSource','KDData','KDWorkspace','KDWorkspaceMember','KDMCPRequest','KDMCPPredicate','KDMCPMigration','KDMCPSchema','KDMCPChange','KDMCPPurgeLedger','KDMCPAccountClosure','KDMCPMaintenance'):
+            for label in ('KDObject','KDFact','KDSource','KDData','KDWorkspace','KDWorkspaceMember','KDMCPRequest','KDMCPPredicate','KDMCPMigration','KDMCPSchema','KDMCPChange','KDMCPPurgeLedger','KDMCPAccountClosure','KDMCPMaintenance','KDSkillVersion','KDPersonalSkill','KDSkillAssistant'):
                 session.run(f'CREATE CONSTRAINT mcp_{label.lower()}_id IF NOT EXISTS FOR (n:{label}) REQUIRE n.id IS UNIQUE').consume()
             session.run('CREATE CONSTRAINT mcp_object_identity IF NOT EXISTS FOR (o:KDObject) REQUIRE (o.dataset,o.identity_key) IS UNIQUE').consume()
             session.run('CREATE INDEX mcp_fact_subject IF NOT EXISTS FOR (f:KDFact) ON (f.dataset,f.subject_id,f.predicate)').consume()
+            session.run('CREATE INDEX mcp_skill_public_version IF NOT EXISTS FOR (s:KDSkillVersion) ON (s.skill_id,s.version)').consume()
+            session.run('CREATE INDEX mcp_skill_personal_owner IF NOT EXISTS FOR (s:KDPersonalSkill) ON (s.dataset,s.actor,s.skill_id)').consume()
             # Missing per-resource versions read as 1; no rewrite of old canonical properties.
             session.run("MERGE (s:KDMCPSchema {id:'core'}) SET s.version=1,s.lifecycle_version=2").consume()
 

@@ -16,6 +16,8 @@ from mcp_backend.migrations.snapshot import export_snapshot,restore_test_snapsho
 from mcp_backend.neo4j_repository import Repository
 from mcp_backend.permissions import PUBLIC_PERMISSIONS
 from mcp_backend.records import Records
+from mcp_backend.skill_contracts import AddSkill
+from mcp_backend.skills import Skills
 from tests_mcp.integration.test_ingestion import sample
 from tests_mcp.support import test_settings
 
@@ -73,6 +75,25 @@ class AccountCloseTests(unittest.TestCase):
         self.close.block(self.actor,'identity-verified-case');self.close.erase(self.actor)
         self.repo.transaction(self.state.check_restore)
         self.deny(lambda:self.auth.scope(self.identities[0]))
+
+    def test_skill_configuration_is_backed_up_and_closed_with_the_account(self):
+        scope = self.scopes[0]
+        skills = Skills(self.repo)
+        skills.add_skill(scope, AddSkill(request_id='synthetic-private-skill', title='周报',
+                         summary='候选审阅', instructions='先检查待核验事项。', add_to_assistant=True))
+        snapshot = export_snapshot(self.repo, scope.dataset)
+        self.assertTrue({'KDPersonalSkill', 'KDSkillAssistant'} <= {n['label'] for n in snapshot['body']['nodes']})
+        self.close.block(self.actor, 'identity-verified-skill-case')
+        self.close.erase(self.actor)
+        count = self.repo.transaction(lambda tx: tx.run(
+            'MATCH (n {dataset:$d}) WHERE n:KDPersonalSkill OR n:KDSkillAssistant RETURN count(n) AS n',
+            d=scope.dataset).single()['n'])
+        self.assertEqual(count, 0)
+        restore_test_snapshot(self.repo, snapshot)
+        self.deny(lambda:skills.get_assistant(scope, None))
+        self.close.block(self.actor, 'identity-verified-skill-case')
+        self.close.erase(self.actor)
+        self.repo.transaction(self.state.check_restore)
 
     def test_shared_content_and_other_owner_survive_member_removal(self):
         saved=self.save(1);shared=self.scopes[1].dataset

@@ -12,10 +12,22 @@ def main():
     action=parser.add_mutually_exclusive_group()
     action.add_argument('--check-config', action='store_true',help='Validate configuration without connecting or writing.')
     action.add_argument('--migrate', action='store_true',help='Explicitly apply idempotent database constraints/version.')
+    action.add_argument('--import-skills', metavar='MANIFEST', help='Import a curated JSON batch into the configured skill catalog.')
     action.add_argument('--rollback-check',action='store_true',help='Read-only check before returning to a legacy writer.')
     args = parser.parse_args()
     try:
         settings = Settings.from_env()
+        if args.import_skills:
+            from .neo4j_repository import Repository
+            from .skill_catalog import import_catalog, load_catalog
+            entries = load_catalog(args.import_skills)
+            repo = Repository(settings)
+            try:
+                result = import_catalog(repo, entries)
+            finally:
+                repo.close()
+            print(json.dumps(result))
+            return 0
         if args.check_config:
             print(json.dumps({'status':'configuration_valid','mode':settings.mode,'version':__version__}))
             return 0

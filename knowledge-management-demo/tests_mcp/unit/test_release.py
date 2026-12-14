@@ -62,6 +62,17 @@ class ReleaseTests(unittest.TestCase):
             manifest_path.write_text(json.dumps(forged))
             with self.assertRaises(ValueError): release.verify_installed(folder/'release', 'a'*40, path, checksum)
 
+    def test_only_curated_starter_catalog_is_packaged_from_fixtures(self):
+        catalog = 'knowledge-management-demo/fixtures/skills-pilot.json'
+        self.assertTrue((ROOT / catalog).is_file())
+        self.assertTrue(release.allowed(catalog))
+        self.assertFalse(release.allowed('knowledge-management-demo/fixtures/other.json'))
+        self.assertFalse(release.allowed('knowledge-management-demo/fixtures/truth.csv'))
+        with self.directory() as folder:
+            path, checksum = self.archive(folder, extra=catalog)
+            manifest, _ = release.verify(path, checksum, 'a'*40)
+            self.assertIn(catalog, manifest['files'])
+
     def test_path_traversal_private_files_and_unlisted_runtime_are_rejected(self):
         for name in ['../outside.py', '/absolute.py', 'knowledge-management-demo/mcp_backend//server.py',
                      'knowledge-management-demo/demo/server.py', 'deploy/mcp/mcp-candidate.env',

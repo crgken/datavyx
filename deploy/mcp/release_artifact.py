@@ -27,7 +27,8 @@ def allowed(name):
     p = PurePosixPath(name)
     if str(p) != name or p.is_absolute() or '..' in p.parts or '\\' in name or ':' in name:
         return False
-    if name in {'knowledge-management-demo/requirements-mcp.lock.txt', 'knowledge-management-demo/mcp-config.env.example'}:
+    if name in {'knowledge-management-demo/requirements-mcp.lock.txt', 'knowledge-management-demo/mcp-config.env.example',
+                'knowledge-management-demo/fixtures/skills-pilot.json'}:
         return True
     if name.startswith(('knowledge-management-demo/mcp_backend/', 'knowledge-management-demo/tests_mcp/')):
         return p.suffix in {'.py', '.md'}

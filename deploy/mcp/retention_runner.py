@@ -14,7 +14,13 @@ def main():
         if os.getuid()!=0 or len(sys.argv)!=2 or sys.argv[1] not in {'audit','daily'}:raise ValueError()
         commit=os.getenv('ATLASAI_RETENTION_AUTHORIZED_COMMIT','')
         if not re.fullmatch('[0-9a-f]{40}',commit):raise ValueError()
-        release=Path('/opt/atlasai-mcp/current').resolve()
+        # A separately pinned maintenance build must also verify its live base.
+        current=Path('/opt/atlasai-mcp/current').resolve()
+        release=Path(__file__).resolve().parents[2]
+        if release!=current:
+            base=os.getenv('ATLASAI_RETENTION_BASE_COMMIT','')
+            if not re.fullmatch('[0-9a-f]{40}',base) or current.name!=base:raise ValueError()
+            verify_installed(current,base)
         verify_installed(release,commit)
         candidate=Path('/opt/atlasai-mcp/candidate').resolve()
         # An old candidate process must not bypass the shared closed-account barrier.

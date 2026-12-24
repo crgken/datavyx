@@ -147,4 +147,4 @@ def restore_isolated(repo,snapshot):
                 f'CREATE (a)-[r:{edge["type"]}]->(b) SET r=$p',a=refs[edge['source']],b=refs[edge['target']],
                 p={key:unpack_value(value) for key,value in edge['properties'].items()}).consume()
         return {'nodes':len(refs),'edges':len(body['edges'])}
-    return repo.transaction(restore)
+    return repo.transaction(restore,isolated_restore=body['scope']=='full' and repo.settings.uri=='bolt://127.0.0.1:17696')

@@ -27,10 +27,14 @@ class Repository:
 
     def close(self):self.driver.close()
 
-    def transaction(self,fn,metadata=None):
+    def transaction(self,fn,metadata=None,*,isolated_restore=False):
+        # Full graph replay is atomic and may exceed the ordinary request budget.
+        if isolated_restore:
+            require(self.settings.uri=='bolt://127.0.0.1:17696','PERMISSION_DENIED',
+                'Extended restore transactions require the disposable verification database.',403)
         try:
             with self.driver.session(database=self.settings.database) as session:
-                with session.begin_transaction(timeout=20,metadata=metadata) as tx:
+                with session.begin_transaction(timeout=150 if isolated_restore else 20,metadata=metadata) as tx:
                     result=fn(tx)
                     tx.commit()
                     return result
